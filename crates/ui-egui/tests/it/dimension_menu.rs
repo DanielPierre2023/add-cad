@@ -1,10 +1,10 @@
 //! The dimension shortcut menu: Align Text, Dimension Style (the drawing's styles, then Save as
 //! New Style), Precision and Remove Style Overrides.
 
-use cadcraft_engine::Session;
-use cadcraft_engine::doc::{Dimension, EntityKind};
-use cadcraft_ui_egui::menus::Entry;
-use cadcraft_ui_egui::{CadApp, Services, context_menu};
+use add_cad_engine::Session;
+use add_cad_engine::doc::{Dimension, EntityKind};
+use add_cad_ui_egui::menus::Entry;
+use add_cad_ui_egui::{CadApp, Services, context_menu};
 use serde_json::json;
 
 /// (label path, id, enabled) of the items, submenu items as "Sub/Item".
@@ -74,7 +74,7 @@ fn the_dimension_menu_is_translated() {
         let data = id.starts_with(context_menu::DIM_STYLE) || id.starts_with(context_menu::DIM_PRECISION);
         let n = segments.len() - usize::from(data);
         for s in &segments[..n] {
-            if cadcraft_ui_egui::i18n::tr("uk", s) == *s {
+            if add_cad_ui_egui::i18n::tr("uk", s) == *s {
                 missing.push(s.to_string());
             }
         }

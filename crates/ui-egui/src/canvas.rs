@@ -1,12 +1,12 @@
 //! The drawing area: grid, entities, selection highlighting, grips, rubber bands, object-snap
 //! markers, crosshair cursor, ViewCube, UCS icon and mouse handling.
 
-use cadcraft_color::Rgb;
-use cadcraft_doc::Handle;
-use cadcraft_engine::Input;
-use cadcraft_engine::snap::{self, SnapHit};
-use cadcraft_geom::{Bounds2, Mat3, Vec2};
-use cadcraft_render::{DisplayList, Kind};
+use add_cad_color::Rgb;
+use add_cad_doc::Handle;
+use add_cad_engine::Input;
+use add_cad_engine::snap::{self, SnapHit};
+use add_cad_geom::{Bounds2, Mat3, Vec2};
+use add_cad_render::{DisplayList, Kind};
 use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 
 use crate::CadApp;
@@ -48,7 +48,7 @@ pub struct Xf {
     pub center: Vec2,
     /// Pixels (points) per drawing unit.
     pub scale: f64,
-    /// The view twist (radians counterclockwise, `cadcraft_engine::View::twist`): the drawing
+    /// The view twist (radians counterclockwise, `add_cad_engine::View::twist`): the drawing
     /// appears turned by it about `center`. 0 for paper space.
     pub twist: f64,
 }
@@ -102,8 +102,8 @@ fn same_content(a: &ListKey, b: &ListKey) -> bool {
 #[derive(Default)]
 pub struct CanvasState {
     pub list: Option<DisplayList>,
-    /// The font set the list was drawn with ([`cadcraft_fonts::ttf::generation`] and
-    /// [`cadcraft_fonts::shx::generation`]): a new font folder redraws the text.
+    /// The font set the list was drawn with ([`add_cad_fonts::ttf::generation`] and
+    /// [`add_cad_fonts::shx::generation`]): a new font folder redraws the text.
     font_generation: u64,
     key: ListKey,
     /// The area `list` was built for (hatch patterns exist only inside it); a view leaving it
@@ -172,8 +172,8 @@ pub struct CanvasState {
     /// Dynamic block grips of the selection (cached), the one being dragged, and the list grip
     /// whose choices are open (and whether it opened this frame).
     pub(crate) dyn_grips: crate::dyngrips::Cache,
-    pub(crate) dyn_hot: Option<(Handle, i32, cadcraft_engine::doc::dynblock::GripPart)>,
-    pub(crate) dyn_menu: Option<(Handle, cadcraft_engine::doc::dynblock::DynGrip)>,
+    pub(crate) dyn_hot: Option<(Handle, i32, add_cad_engine::doc::dynblock::GripPart)>,
+    pub(crate) dyn_menu: Option<(Handle, add_cad_engine::doc::dynblock::DynGrip)>,
     pub(crate) dyn_menu_fresh: bool,
     /// Zoom to extents once the canvas size is known (after opening a drawing).
     pub zoom_pending: bool,
@@ -181,7 +181,7 @@ pub struct CanvasState {
     pub draw_ms: f64,
     hover_at: Option<Pos2>,
     /// The layers frozen in the active viewport when the object and the cycling badge under the
-    /// cursor were last worked out ([`cadcraft_engine::DocState::viewport_frozen`]).
+    /// cursor were last worked out ([`add_cad_engine::DocState::viewport_frozen`]).
     hover_frozen: Vec<String>,
     /// Constraint glyphs for the parametric overlay (cached per drawing revision).
     pub param: crate::parametric::Cache,
@@ -277,7 +277,7 @@ struct PointerInput {
 
 struct Navigation<'a> {
     rect: Rect,
-    tiles: &'a [(Rect, cadcraft_engine::ModelTile)],
+    tiles: &'a [(Rect, add_cad_engine::ModelTile)],
     response: &'a egui::Response,
     xf: Xf,
     pointer: PointerInput,
@@ -330,7 +330,7 @@ fn handle_scroll_zoom(app: &mut CadApp, ui: &mut egui::Ui, nav: &Navigation<'_>,
         && let Ok(st) = app.session.state_mut()
     {
         let view = st.view();
-        st.set_view_quiet(cadcraft_engine::View {
+        st.set_view_quiet(add_cad_engine::View {
             center: view.center - nav.xf.screen_delta_to_world(p.scroll),
             height: view.height,
             twist: view.twist,
@@ -369,7 +369,7 @@ fn handle_button_navigation(app: &mut CadApp, nav: &Navigation<'_>, inside: bool
             let delta = at - last;
             if let Ok(st) = app.session.state_mut() {
                 let view = st.view();
-                st.set_view_quiet(cadcraft_engine::View {
+                st.set_view_quiet(add_cad_engine::View {
                     center: view.center - nav.xf.screen_delta_to_world(delta),
                     height: view.height,
                     twist: view.twist,
@@ -391,13 +391,13 @@ struct CanvasPaint<'a> {
     painter: &'a egui::Painter,
     tokens: Tokens,
     full: Rect,
-    tiles: &'a [(Rect, cadcraft_engine::ModelTile)],
+    tiles: &'a [(Rect, add_cad_engine::ModelTile)],
     rect: Rect,
     xf: Xf,
     xf_paper: Xf,
-    view: cadcraft_engine::View,
-    active_vp: Option<cadcraft_doc::Viewport>,
-    active_clip: Option<cadcraft_render::clip::PolyClip>,
+    view: add_cad_engine::View,
+    active_vp: Option<add_cad_doc::Viewport>,
+    active_clip: Option<add_cad_render::clip::PolyClip>,
     inside: bool,
     on_menu: bool,
     hover_pos: Option<Pos2>,
@@ -547,7 +547,7 @@ fn paint_content_highlights(frame: &mut CanvasPaint<'_>, bg: Rgb, sel: &[Handle]
     }
 }
 
-fn paint_pointer_overlay(frame: &mut CanvasPaint<'_>, paper_rect: Option<Rect>, surround: Color32, sheet: Option<cadcraft_render::Sheet>) {
+fn paint_pointer_overlay(frame: &mut CanvasPaint<'_>, paper_rect: Option<Rect>, surround: Color32, sheet: Option<add_cad_render::Sheet>) {
     let app = &mut *frame.app;
     let ui = &mut *frame.ui;
     let painter = frame.painter;
@@ -631,8 +631,8 @@ struct DoubleClickContext<'a> {
     xf: Xf,
     xf_paper: Xf,
     scale: f64,
-    active_viewport: &'a Option<cadcraft_doc::Viewport>,
-    active_clip: &'a Option<cadcraft_render::clip::PolyClip>,
+    active_viewport: &'a Option<add_cad_doc::Viewport>,
+    active_clip: &'a Option<add_cad_render::clip::PolyClip>,
 }
 
 fn handle_double_click(app: &mut CadApp, ctx: DoubleClickContext<'_>) -> Option<bool> {
@@ -640,11 +640,11 @@ fn handle_double_click(app: &mut CadApp, ctx: DoubleClickContext<'_>) -> Option<
     if inside
         && double
         && !app.session.prompting()
-        && matches!(app.session.layout_space(), cadcraft_doc::Space::Paper(_))
+        && matches!(app.session.layout_space(), add_cad_doc::Space::Paper(_))
         && let Some(hp) = hover
     {
         let pp = xf_paper.to_world(hp);
-        let in_rect = |v: &cadcraft_doc::Viewport| (pp.x - v.center.x).abs() <= v.width / 2.0 && (pp.y - v.center.y).abs() <= v.height / 2.0;
+        let in_rect = |v: &add_cad_doc::Viewport| (pp.x - v.center.x).abs() <= v.width / 2.0 && (pp.y - v.center.y).abs() <= v.height / 2.0;
         let in_active = active_viewport.as_ref().is_some_and(|v| active_clip.as_ref().map_or(in_rect(v), |c| c.contains(pp)));
         if !in_active {
             app.canvas.hot_grips.clear();
@@ -719,8 +719,8 @@ fn update_hover(app: &mut CadApp, ui: &egui::Ui, inside: bool, hover_pos: Option
         {
             let filter = app.session.settings.previewfilter;
             let ap = app.session.settings.pickbox.max(1.0) * 1.5 / scale;
-            app.canvas.hover = cadcraft_engine::select::pick_in(&st.doc, &st.edit_space(), st.viewport_frozen(), w, ap)
-                .filter(|h| st.doc.entity(*h).is_none_or(|e| !cadcraft_engine::select::preview_filtered(&st.doc, e, filter)));
+            app.canvas.hover = add_cad_engine::select::pick_in(&st.doc, &st.edit_space(), st.viewport_frozen(), w, ap)
+                .filter(|h| st.doc.entity(*h).is_none_or(|e| !add_cad_engine::select::preview_filtered(&st.doc, e, filter)));
             app.canvas.hover_at = hover_pos;
         }
     } else {
@@ -937,7 +937,7 @@ pub fn show(app: &mut CadApp, ui: &mut egui::Ui) {
         Err(_) => (xf, None),
     };
     // A clipped active viewport's outline (picks and its heavy border follow it).
-    let active_clip = app.session.state().ok().and_then(|st| st.active_viewport().and_then(|(h, v)| cadcraft_render::viewport_clip(&st.doc, h, &v)));
+    let active_clip = app.session.state().ok().and_then(|st| st.active_viewport().and_then(|(h, v)| add_cad_render::viewport_clip(&st.doc, h, &v)));
     let Some(hatch_dialog) = handle_double_click(
         app,
         DoubleClickContext {

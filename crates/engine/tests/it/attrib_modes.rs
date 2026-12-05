@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use cadcraft_engine::Session;
-use cadcraft_engine::doc::{Attrib, AttribModes, Block, Entity, EntityKind, MText, MultilineAttrib, Text};
-use cadcraft_engine::geom::Vec3;
+use add_cad_engine::Session;
+use add_cad_engine::doc::{Attrib, AttribModes, Block, Entity, EntityKind, MText, MultilineAttrib, Text};
+use add_cad_engine::geom::Vec3;
 use serde_json::json;
 
 #[test]
 fn references_take_lock_position_from_the_definition() {
-    let mut d = cadcraft_engine::doc::Drawing::new_imperial();
+    let mut d = add_cad_engine::doc::Drawing::new_imperial();
     let text = Text {
         insert: Vec3::ZERO,
         align_pt: None,
@@ -41,7 +41,7 @@ fn references_take_lock_position_from_the_definition() {
     let mut s = Session::empty();
     s.open_drawing(d, "tags", None);
     let r = s.execute("insert", &json!({ "name": "TAG", "at": [10, 5] })).unwrap();
-    let h = cadcraft_engine::doc::Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
+    let h = add_cad_engine::doc::Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
     let Some(EntityKind::Insert(i)) = s.doc().unwrap().entity(h).map(|e| e.kind.clone()) else { panic!("no reference") };
     assert_eq!(i.attribs[0].modes, AttribModes { verify: false, preset: false, lock_position: true });
 }
@@ -80,7 +80,7 @@ fn definition(tag: &str, x: f64, modes: AttribModes, invisible: bool, multiline:
 
 #[test]
 fn only_shown_unlocked_attributes_have_grips_and_a_multiline_one_moves_its_text() {
-    let mut d = cadcraft_engine::doc::Drawing::new_imperial();
+    let mut d = add_cad_engine::doc::Drawing::new_imperial();
     let locked = AttribModes { lock_position: true, ..AttribModes::default() };
     let mut b = Block::new("TAG");
     for a in [
@@ -96,7 +96,7 @@ fn only_shown_unlocked_attributes_have_grips_and_a_multiline_one_moves_its_text(
     let mut s = Session::empty();
     s.open_drawing(d, "tags", None);
     let r = s.execute("insert", &json!({ "name": "TAG", "at": [100, 0] })).unwrap();
-    let h = cadcraft_engine::doc::Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
+    let h = add_cad_engine::doc::Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
     // The insertion point, FREE and NOTE: no grip for the locked or the invisible attribute.
     let g = s.grips_of(h).unwrap();
     assert_eq!(g.iter().map(|p| p.x).collect::<Vec<_>>(), [100.0, 100.0, 130.0]);

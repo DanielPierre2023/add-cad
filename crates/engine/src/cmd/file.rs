@@ -7,7 +7,7 @@ mod template;
 
 use std::sync::OnceLock;
 
-use cadcraft_doc::{Drawing, Format};
+use add_cad_doc::{Drawing, Format};
 pub use craft_dxf::Version;
 use serde_json::{Value, json};
 
@@ -30,7 +30,7 @@ pub(crate) const MAX_DRAWING_BYTES: usize = 512 << 20;
 const MAX_SCRIPT_BYTES: usize = 64 << 20;
 
 /// Plot a space to PDF bytes with JSON options (`{paper?, landscape?, fit?, lineweights?, …}`).
-pub type PlotHook = fn(&Drawing, &cadcraft_doc::Space, &Value) -> std::result::Result<Vec<u8>, String>;
+pub type PlotHook = fn(&Drawing, &add_cad_doc::Space, &Value) -> std::result::Result<Vec<u8>, String>;
 
 /// File format hooks (installed by the app so the engine stays I/O-agnostic and wasm-safe).
 pub struct IoHooks {
@@ -52,13 +52,13 @@ pub fn io() -> Option<&'static IoHooks> {
 /// [`IoHooks::write`] and [`IoHooks::plot`] that also return what an image (PNG, SVG, PDF) draws
 /// short of the drawing because of a render limit, one note each, such as dashed lines drawn
 /// continuous past the dash limit (installed by the app with the image writers, a lower layer;
-/// see `cadcraft_io::write_framed_noted` and `cadcraft_io::plotter::plot_noted`). EXPORT, QSAVE
+/// see `add_cad_io::write_framed_noted` and `add_cad_io::plotter::plot_noted`). EXPORT, QSAVE
 /// and SAVEAS to an image, `document.bytes` and PLOT (so PUBLISH and PDFBOOK, sheet by sheet)
 /// report them; without the hooks they write through [`IoHooks`] with no such notes. The app
 /// installs the same writers as its [`IoHooks`].
 pub struct NotedIo {
     pub write: fn(&Drawing, &str) -> std::result::Result<(Vec<u8>, Vec<String>), String>,
-    pub plot: fn(&Drawing, &cadcraft_doc::Space, &Value) -> std::result::Result<(Vec<u8>, Vec<String>), String>,
+    pub plot: fn(&Drawing, &add_cad_doc::Space, &Value) -> std::result::Result<(Vec<u8>, Vec<String>), String>,
 }
 
 static NOTED_IO: OnceLock<NotedIo> = OnceLock::new();
@@ -81,7 +81,7 @@ pub(crate) fn write_noted(hooks: &IoHooks, d: &Drawing, name: &str) -> std::resu
 pub(crate) fn plot_noted(
     hook: PlotHook,
     d: &Drawing,
-    space: &cadcraft_doc::Space,
+    space: &add_cad_doc::Space,
     opts: &Value,
 ) -> std::result::Result<(Vec<u8>, Vec<String>), String> {
     match NOTED_IO.get() {
@@ -94,9 +94,9 @@ pub(crate) fn plot_noted(
 /// (installed by the app with the DXF reader and writer, a lower layer).
 pub struct EntityCodec {
     /// The entity's type name and the groups of its record, without its `0` group.
-    pub groups: fn(&Drawing, &cadcraft_doc::Entity) -> (String, Vec<craft_dxf::Tag>),
+    pub groups: fn(&Drawing, &add_cad_doc::Entity) -> (String, Vec<craft_dxf::Tag>),
     /// An entity from a type name and groups.
-    pub entity: fn(&str, &[craft_dxf::Tag]) -> Option<(cadcraft_doc::Common, cadcraft_doc::EntityKind)>,
+    pub entity: fn(&str, &[craft_dxf::Tag]) -> Option<(add_cad_doc::Common, add_cad_doc::EntityKind)>,
 }
 
 static CODEC: OnceLock<EntityCodec> = OnceLock::new();
@@ -109,11 +109,11 @@ pub fn entity_codec() -> Option<&'static EntityCodec> {
 }
 
 /// The drawing's non-graphic records as written (tables, BLOCK records, objects): each one's
-/// type, groups after the type and role (see [`cadcraft_doc::foreign::ForeignKey`]). AutoLISP's
+/// type, groups after the type and role (see [`add_cad_doc::foreign::ForeignKey`]). AutoLISP's
 /// `namedobjdict`, `tblobjname` and `handent` of non-graphic objects read them (installed by the
 /// app with the DXF writer, a lower layer; kept apart from [`EntityCodec`] so hosts that only
 /// need entities don't have to provide it).
-pub type ObjectRecords = fn(&Drawing) -> Vec<(String, Vec<craft_dxf::Tag>, Option<cadcraft_doc::foreign::ForeignKey>)>;
+pub type ObjectRecords = fn(&Drawing) -> Vec<(String, Vec<craft_dxf::Tag>, Option<add_cad_doc::foreign::ForeignKey>)>;
 
 static OBJECT_RECORDS: OnceLock<ObjectRecords> = OnceLock::new();
 
@@ -126,8 +126,8 @@ pub fn object_records() -> Option<ObjectRecords> {
 
 /// What a DXF of a version before 2007 leaves out of a drawing because it has no form for a
 /// proxy's separate string stream, counted by DXF type (installed by the app with the DXF writer,
-/// a lower layer, which finds it by writing; see `cadcraft_io::proxies_lost`). Without it the
-/// proxies themselves are counted ([`cadcraft_doc::foreign::proxies_dropped_before_2007`]).
+/// a lower layer, which finds it by writing; see `add_cad_io::proxies_lost`). Without it the
+/// proxies themselves are counted ([`add_cad_doc::foreign::proxies_dropped_before_2007`]).
 pub type ProxiesLost = fn(&Drawing, Version) -> std::collections::BTreeMap<String, usize>;
 
 static PROXIES_LOST: OnceLock<ProxiesLost> = OnceLock::new();
@@ -147,7 +147,7 @@ pub fn set_dwg_compat_lost(f: DwgCompatLost) {
 
 /// Notes on what a DWG keeps of a drawing only in part, such as a linetype with more dash
 /// elements than a DWG can count (installed by the app with the DWG writer, a lower layer; see
-/// `cadcraft_io::dwg_notes`).
+/// `add_cad_io::dwg_notes`).
 pub type DwgNotes = fn(&Drawing) -> Vec<String>;
 
 static DWG_NOTES: OnceLock<DwgNotes> = OnceLock::new();
@@ -194,7 +194,7 @@ fn proxies_lost(d: &Drawing, version: Version) -> std::collections::BTreeMap<Str
     let d = d.committed();
     match PROXIES_LOST.get() {
         Some(f) => f(&d, version),
-        None => cadcraft_doc::foreign::proxies_dropped_before_2007(&d),
+        None => add_cad_doc::foreign::proxies_dropped_before_2007(&d),
     }
 }
 
@@ -203,7 +203,7 @@ pub mod compare;
 
 /// Decode a raster image file (PNG, JPEG, BMP, TIFF) to pixels: installed by the app with the
 /// image reader, a lower layer.
-pub type ImageHook = fn(&[u8]) -> std::result::Result<cadcraft_doc::Raster, String>;
+pub type ImageHook = fn(&[u8]) -> std::result::Result<add_cad_doc::Raster, String>;
 
 static IMAGE: OnceLock<ImageHook> = OnceLock::new();
 
@@ -230,7 +230,7 @@ pub fn deliver() -> Option<DeliverHook> {
 }
 
 /// How a drawing file is written: its version (`None`: the drawing's own, `$ACADVER`), binary
-/// instead of ASCII DXF, and Windows fonts for Linux ones ([`cadcraft_doc::Drawing::portable_fonts`]).
+/// instead of ASCII DXF, and Windows fonts for Linux ones ([`add_cad_doc::Drawing::portable_fonts`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SaveAs {
     pub version: Option<Version>,
@@ -298,7 +298,7 @@ fn write_bytes(s: &Session, cmd: &str, path: &str, opts: &SaveAs) -> Result<(Vec
         return Err(bad(cmd, "binary applies to DXF files only"));
     }
     // A drawing file is the drawing outside the Block Editor; an image is what is shown.
-    let d: &cadcraft_doc::Drawing = if is_drawing_file(path) { s.state()?.drawing() } else { s.doc()? };
+    let d: &add_cad_doc::Drawing = if is_drawing_file(path) { s.state()?.drawing() } else { s.doc()? };
     let copy = (opts.portable_fonts && is_drawing_file(path)).then(|| Drawing { portable_fonts: true, ..d.clone() });
     let d = copy.as_ref().unwrap_or(d);
     // An image has no version: `write_as` would write the same bytes without the notes.
@@ -436,7 +436,7 @@ pub fn read_file(path: &std::path::Path) -> std::result::Result<ReadFile, String
             let shown = path.display();
             // The session keeps paths as text; a name that isn't Unicode could never be saved back to.
             let Some(text_path) = path.to_str() else {
-                return Err(bad("open", format!("{shown}: the file name is not valid Unicode, so CADCraft can't save back to it")));
+                return Err(bad("open", format!("{shown}: the file name is not valid Unicode, so ADD CAD can't save back to it")));
             };
             crate::file_access::check_read(text_path).map_err(|e| bad("open", e))?;
             let bytes = crate::capped_read::read_capped(path, MAX_DRAWING_BYTES).map_err(|e| bad("open", format!("{shown}: {e}")))?;
@@ -481,13 +481,13 @@ fn read_bytes(bytes: &[u8], name: &str, path: Option<String>) -> Result<ReadFile
         let dir = if dir.as_os_str().is_empty() { std::path::Path::new(".") } else { dir };
         let dir = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
         match crate::file_access::current() {
-            None => cadcraft_fonts::shx::add_drawing_dir(&dir),
+            None => add_cad_fonts::shx::add_drawing_dir(&dir),
             // The folder holds no record of the roots, and a font's name there can be a link leading
             // out of them: the search asks the roots about each file before it opens one.
             Some(roots) => {
                 let owner = format!("{:?}|{:?}", roots.read_root(), roots.write_root());
                 let guard = std::sync::Arc::new(move |font: &std::path::Path| roots.check(font, crate::file_access::Access::Read).is_ok());
-                cadcraft_fonts::shx::add_drawing_dir_guarded(&dir, &owner, guard);
+                add_cad_fonts::shx::add_drawing_dir_guarded(&dir, &owner, guard);
             }
         }
     }
@@ -600,7 +600,7 @@ fn save_as(s: &mut Session, cmd: &str, path: &str, opts: &SaveAs) -> Result<(usi
         let st = s.state_mut()?;
         st.binary_dxf = opts.binary;
         if let Some(v) = opts.version
-            && st.drawing().header.get("ACADVER").and_then(cadcraft_doc::HVal::as_str) != Some(v.code())
+            && st.drawing().header.get("ACADVER").and_then(add_cad_doc::HVal::as_str) != Some(v.code())
         {
             std::sync::Arc::make_mut(st.drawing_arc_mut()).header.set_str("ACADVER", v.code());
             st.saved = st.drawing().clone();
@@ -626,7 +626,7 @@ fn store(path: &str, bytes: &[u8]) -> Result<()> {
                 .map_err(|e| bad("save", format!("{path}: the backup copy could not be written ({e}); nothing was saved")))?;
         }
         // Exclusively create a fresh temporary file and rename it over `path`, so a planted
-        // `<path>.cadcraft-tmp` symlink cannot redirect the write onto another file (CWE-59).
+        // `<path>.add-cad-tmp` symlink cannot redirect the write onto another file (CWE-59).
         crate::atomic_write::write_atomic_making_folders(std::path::Path::new(path), bytes).map_err(|e| bad("save", format!("{path}: {e}")))
     }
     #[cfg(target_arch = "wasm32")]
@@ -932,7 +932,7 @@ pub(crate) fn own_version(d: &Drawing, path: &str) -> Version {
 
 /// The version `d`'s `$ACADVER` names.
 fn acadver(d: &Drawing) -> Option<Version> {
-    d.header.get("ACADVER").and_then(cadcraft_doc::HVal::as_str).and_then(Version::for_acadver)
+    d.header.get("ACADVER").and_then(add_cad_doc::HVal::as_str).and_then(Version::for_acadver)
 }
 
 /// `document.switch index`: require the index, cancel the running command, activate that drawing and bump the epoch even if it was already active (screenshot identity).
@@ -970,12 +970,12 @@ fn run_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(r)
 }
 
-/// Entities a DXF or DWG file doesn't keep: those of object types CADCraft doesn't model
+/// Entities a DXF or DWG file doesn't keep: those of object types ADD CAD doesn't model
 /// (3DSOLID, MULTILEADER… read from other programs' files and kept in the drawing, but
 /// not written), counted by DXF type across model space, layouts and block definitions. Saved
 /// at the drawing's own version; see [`not_saved_as`].
 pub fn not_saved(d: &Drawing) -> std::collections::BTreeMap<String, usize> {
-    let v = d.header.get("ACADVER").and_then(cadcraft_doc::HVal::as_str).and_then(Version::for_acadver).unwrap_or_default();
+    let v = d.header.get("ACADVER").and_then(add_cad_doc::HVal::as_str).and_then(Version::for_acadver).unwrap_or_default();
     not_saved_as(d, v)
 }
 
@@ -983,7 +983,7 @@ pub fn not_saved(d: &Drawing) -> std::collections::BTreeMap<String, usize> {
 /// store section, which is written back with the drawing (`Foreign::data_store`).
 const MODELER_TYPES: [&str; 3] = ["3DSOLID", "REGION", "BODY"];
 
-/// Entity types CADCraft doesn't model that the DWG bridge writes all the same: acadrust reads
+/// Entity types ADD CAD doesn't model that the DWG bridge writes all the same: acadrust reads
 /// them from our DXF into entities of its own and writes them to DWG of every version we save,
 /// an OLE object with its frame and its embedded object's bytes unchanged. Matched exactly: the
 /// bridge gets the type as stored, and acadrust knows only this spelling of it.
@@ -999,13 +999,13 @@ pub fn not_saved_as(d: &Drawing, version: Version) -> std::collections::BTreeMap
     let stored = if version >= Version::R2013 { d.foreign.data_store_entities() } else { Default::default() };
     let stores = std::iter::once(&d.model).chain(d.layouts.iter().map(|l| &l.entities)).chain(d.blocks.values().map(|b| &b.entities));
     for e in stores.flat_map(|s| s.iter()) {
-        if let cadcraft_doc::EntityKind::Unknown(u) = &e.kind {
+        if let add_cad_doc::EntityKind::Unknown(u) = &e.kind {
             // A DWG before 2013 keeps a solid's SAT text of ACIS 7.0 and later; from 2013 the geometry
             // has to be in the data store, and SAT text alone is lost. Older SAT (ACIS 4.0, as ZWCAD
             // writes to DXF 2000) reaches the DWG without usable geometry: ZWCAD 2025 opens such a
             // solid as a proxy or an empty body (#2334).
             if MODELER_TYPES.iter().any(|t| u.dxf_type.eq_ignore_ascii_case(t))
-                && (stored.contains(&e.handle) || (version < Version::R2013 && cadcraft_doc::foreign::sat_version(&u.tags).is_some_and(|v| v >= 700)))
+                && (stored.contains(&e.handle) || (version < Version::R2013 && add_cad_doc::foreign::sat_version(&u.tags).is_some_and(|v| v >= 700)))
             {
                 continue;
             }
@@ -1073,7 +1073,7 @@ fn host_dxf_lost(s: &Session, version: Version) -> std::collections::BTreeMap<St
 /// and before 2007 proxies whose strings it can't hold, with the objects that go with them
 /// (#3229). The two never name the same record: a solid lost before 2013 is lost in 2007 too.
 fn dxf_lost(d: &Drawing, version: Version) -> std::collections::BTreeMap<String, usize> {
-    let mut lost = cadcraft_doc::foreign::acis_dropped(d, version >= Version::R2013);
+    let mut lost = add_cad_doc::foreign::acis_dropped(d, version >= Version::R2013);
     for (kind, n) in proxies_lost(d, version) {
         let m = lost.entry(kind).or_insert(0);
         *m = m.saturating_add(n);
@@ -1220,7 +1220,7 @@ fn save_reporting(s: &mut Session, p: &Value, run: fn(&mut Session, &Value) -> R
 /// result, and at the command line when the list changed since the last save. Styles from an xref
 /// (`XREF|name`) aren't saved: AutoCAD takes them from the xref.
 fn report_fonts(s: &mut Session, r: &mut Value) {
-    use cadcraft_fonts::windows::{missing_on_windows, windows_font, written_font};
+    use add_cad_fonts::windows::{missing_on_windows, windows_font, written_font};
     let portable = r.get("portableFonts").and_then(Value::as_bool).unwrap_or(false);
     let Ok(d) = s.state().map(|st| st.drawing()) else { return };
     let fonts: Vec<(String, String)> = d

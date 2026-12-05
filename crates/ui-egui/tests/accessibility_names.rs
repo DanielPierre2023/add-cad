@@ -4,8 +4,8 @@
 //! `hint_text` becomes an AccessKit placeholder, so a screen reader sees an unnamed text input
 //! unless the widget is associated with a visible label (`labelled_by`) or given a name.
 
-use cadcraft_engine::Session;
-use cadcraft_ui_egui::{CadApp, Services, i18n, menus};
+use add_cad_engine::Session;
+use add_cad_ui_egui::{CadApp, Services, i18n, menus};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -13,7 +13,7 @@ use serde_json::json;
 
 /// A 1400×900 kittest harness whose frame runs `logic` and then `ui` on the supplied app.
 fn harness(app: CadApp) -> Harness<'static, CadApp> {
-    Harness::builder().with_context_setup(cadcraft_ui_egui::framework::install_headless).with_size(egui::vec2(1400.0, 900.0)).build_ui_state(
+    Harness::builder().with_context_setup(add_cad_ui_egui::framework::install_headless).with_size(egui::vec2(1400.0, 900.0)).build_ui_state(
         |ui, app: &mut CadApp| {
             app.logic(ui.ctx());
             app.ui(ui);

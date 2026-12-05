@@ -7,9 +7,9 @@
 
 use std::sync::Arc;
 
-use cadcraft_engine::doc::{Attrib, AttribModes, Block, Entity, EntityKind, Handle, Text};
-use cadcraft_engine::geom::{Vec2, Vec3};
-use cadcraft_engine::{AttribAsk, Input, Origin, Session};
+use add_cad_engine::doc::{Attrib, AttribModes, Block, Entity, EntityKind, Handle, Text};
+use add_cad_engine::geom::{Vec2, Vec3};
+use add_cad_engine::{AttribAsk, Input, Origin, Session};
 use serde_json::json;
 
 fn def(tag: &str, prompt: &str, default: &str, y: f64, constant: bool, modes: AttribModes) -> Attrib {
@@ -39,7 +39,7 @@ fn def(tag: &str, prompt: &str, default: &str, y: f64, constant: bool, modes: At
 /// Block T with the definitions A (Verify), B (Preset), C (plain) and D (constant); ATTREQ and
 /// ATTDIA as given (their defaults, ATTREQ 1 and ATTDIA 1, otherwise).
 fn session(attreq: Option<bool>, attdia: Option<bool>) -> Session {
-    let mut d = cadcraft_engine::doc::Drawing::new_imperial();
+    let mut d = add_cad_engine::doc::Drawing::new_imperial();
     let mut b = Block::new("T");
     let none = AttribModes::default();
     for a in [
@@ -229,7 +229,7 @@ fn hostile_values_never_panic() {
     }
     assert!(s.settings.attdia && s.settings.attreq, "a refused value changes nothing");
     // An INSERT of a block with only Preset and constant attributes asks nothing.
-    let mut d = cadcraft_engine::doc::Drawing::new_imperial();
+    let mut d = add_cad_engine::doc::Drawing::new_imperial();
     let mut b = Block::new("P");
     let h: Handle = d.new_handle();
     b.entities.push(Entity::new(h, EntityKind::AttDef(def("P", "p", "v", 0.0, false, AttribModes { preset: true, ..AttribModes::default() }))));
@@ -409,7 +409,7 @@ fn an_entry_belongs_to_the_drawing_and_command_that_asked() {
 #[test]
 fn two_definitions_with_one_tag_are_both_asked_once() {
     // INSERT counted its answers by tag: the second X was asked for ever.
-    let mut d = cadcraft_engine::doc::Drawing::new_imperial();
+    let mut d = add_cad_engine::doc::Drawing::new_imperial();
     let mut b = Block::new("DUP");
     for (prompt, y) in [("first", 0.0), ("second", 2.0)] {
         let h = d.new_handle();

@@ -3,7 +3,7 @@
 
 // FreeBSD ARM64 has no native DWG bridge (#2526), but the DXF regression still applies.
 
-use cadcraft_doc::{Common, Drawing, EntityKind, Space, Table, TableCell, TableStyle};
+use add_cad_doc::{Common, Drawing, EntityKind, Space, Table, TableCell, TableStyle};
 
 fn drawing() -> Drawing {
     let mut d = Drawing::new_imperial();
@@ -46,8 +46,8 @@ fn check(d: &Drawing) {
 #[test]
 #[cfg(not(all(target_os = "freebsd", target_arch = "aarch64")))]
 fn table_cell_heights_keep_inheritance_through_dwg() {
-    cadcraft_io::dwg_worker::allow_in_process();
-    let bytes = cadcraft_io::write(&drawing(), "height.dwg").unwrap();
+    add_cad_io::dwg_worker::allow_in_process();
+    let bytes = add_cad_io::write(&drawing(), "height.dwg").unwrap();
     // A style record can be present for metadata without overriding its text height.
     // Write that synthetic representation directly so no earlier DXF conversion can
     // turn the unused default into an explicit override before this import.
@@ -61,13 +61,13 @@ fn table_cell_heights_keep_inheritance_through_dwg() {
         .unwrap();
     table.rows[0].cells[0].style = Some(acadrust::entities::table::CellStyle::new());
     let bytes = acadrust::DwgWriter::write_to_vec(&doc).unwrap();
-    check(&cadcraft_io::read(&bytes, "height.dwg").unwrap());
+    check(&add_cad_io::read(&bytes, "height.dwg").unwrap());
 }
 
 #[test]
 fn table_cell_heights_keep_inheritance_through_dxf() {
-    let bytes = cadcraft_io::write(&drawing(), "height.dxf").unwrap();
-    check(&cadcraft_io::read(&bytes, "height.dxf").unwrap());
+    let bytes = add_cad_io::write(&drawing(), "height.dxf").unwrap();
+    check(&add_cad_io::read(&bytes, "height.dxf").unwrap());
 }
 
 // ---- cells with their own style record (review on #2588) ----
@@ -76,12 +76,12 @@ fn table_cell_heights_keep_inheritance_through_dxf() {
 use acadrust::entities::table::{CellContent, CellStyle, CellStylePropertyFlags};
 
 /// Write the drawing as a DWG, edit its first cell through acadrust (`edit`), write it again as a
-/// DWG (or, with `as_dxf`, as a DXF by acadrust's writer) and read it with CADCraft. Returns the first cell's
+/// DWG (or, with `as_dxf`, as a DXF by acadrust's writer) and read it with ADD CAD. Returns the first cell's
 /// text height override.
 #[cfg(not(all(target_os = "freebsd", target_arch = "aarch64")))]
 fn first_cell_height(as_dxf: bool, edit: impl FnOnce(&mut acadrust::entities::table::TableCell)) -> Option<f64> {
-    cadcraft_io::dwg_worker::allow_in_process();
-    let bytes = cadcraft_io::write(&drawing(), "height.dwg").unwrap();
+    add_cad_io::dwg_worker::allow_in_process();
+    let bytes = add_cad_io::write(&drawing(), "height.dwg").unwrap();
     let mut doc = acadrust::DwgReader::from_stream(std::io::Cursor::new(bytes)).read().unwrap();
     let table = doc
         .entities_mut()
@@ -93,10 +93,10 @@ fn first_cell_height(as_dxf: bool, edit: impl FnOnce(&mut acadrust::entities::ta
     edit(&mut table.rows[0].cells[0]);
     let d = if as_dxf {
         let bytes = acadrust::DxfWriter::new(&doc).write_to_vec().unwrap();
-        cadcraft_io::read(&bytes, "height.dxf").unwrap()
+        add_cad_io::read(&bytes, "height.dxf").unwrap()
     } else {
         let bytes = acadrust::DwgWriter::write_to_vec(&doc).unwrap();
-        cadcraft_io::read(&bytes, "height.dwg").unwrap()
+        add_cad_io::read(&bytes, "height.dwg").unwrap()
     };
     d.model
         .iter()
@@ -126,7 +126,7 @@ fn a_cell_style_with_the_text_height_flag_keeps_its_height() {
 #[cfg(not(all(target_os = "freebsd", target_arch = "aarch64")))]
 fn content_with_format_override_bit_128_keeps_its_own_height() {
     // acadrust writes the content's height as group 144 and the style's as 140; they differ here
-    // so the result shows which one CADCraft honoured.
+    // so the result shows which one ADD CAD honoured.
     let h = first_cell_height(false, |c| {
         c.style = Some(styled(0.5, CellStylePropertyFlags::NONE));
         if c.contents.is_empty() {

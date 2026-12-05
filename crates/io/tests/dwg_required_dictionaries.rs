@@ -1,5 +1,5 @@
 //! #1813: AutoCAD always writes an `AcDbVariableDictionary` in the named object dictionary;
-//! ezdxf, and CADCraft's own DXF writer, do not. Vectric Aspire 10.5 reads an AC1018 DWG without
+//! ezdxf, and ADD CAD's own DXF writer, do not. Vectric Aspire 10.5 reads an AC1018 DWG without
 //! it as empty ("No data was imported..."), though it reads the same drawing as DXF (and as an
 //! AC1032 DWG) fine. The DWG bridge adds the dictionary AutoCAD writes, with its usual variables,
 //! when the DXF has none.
@@ -7,9 +7,9 @@
 
 use std::io::Cursor;
 
-use cadcraft_doc::{Common, Drawing, EntityKind, LwPolyline, Space};
-use cadcraft_geom::{PolyVertex, Vec2};
-use cadcraft_io::{SaveOptions, Version, write_with};
+use add_cad_doc::{Common, Drawing, EntityKind, LwPolyline, Space};
+use add_cad_geom::{PolyVertex, Vec2};
+use add_cad_io::{SaveOptions, Version, write_with};
 
 /// ezdxf's rectangle: one closed LWPOLYLINE in model space.
 fn rectangle() -> Drawing {
@@ -48,7 +48,7 @@ fn variable_dictionary(doc: &acadrust::CadDocument) -> Option<Vec<(String, Strin
 }
 
 /// Read a DWG back with acadrust's reader, so the assertions inspect the file as another
-/// application would rather than through CADCraft's own importer.
+/// application would rather than through ADD CAD's own importer.
 fn read_dwg(dwg: &[u8]) -> acadrust::CadDocument {
     acadrust::DwgReader::from_stream(Cursor::new(dwg)).read().expect("read the DWG back")
 }
@@ -59,12 +59,12 @@ fn value<'a>(vars: &'a [(String, String)], name: &str) -> Option<&'a str> {
     vars.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
 
-/// #1813's regression: a DXF written without an `AcDbVariableDictionary` (as ezdxf and CADCraft
+/// #1813's regression: a DXF written without an `AcDbVariableDictionary` (as ezdxf and ADD CAD
 /// write them) must gain AutoCAD's dictionary when exported as an AC1018 DWG, so readers that
-/// require it see the drawing's contents; the added objects must not break CADCraft's own read.
+/// require it see the drawing's contents; the added objects must not break ADD CAD's own read.
 #[test]
 fn an_ac1018_dwg_gets_the_variable_dictionary_autocad_always_writes() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let d = rectangle();
     let dxf = write_with(&d, "rect.dxf", &SaveOptions { version: Some(Version::R2000), binary: false }).expect("write the DXF");
     let text = String::from_utf8_lossy(&dxf).to_ascii_lowercase();
@@ -82,8 +82,8 @@ fn an_ac1018_dwg_gets_the_variable_dictionary_autocad_always_writes() {
     }
     assert!(value(&vars, "LAYEREVAL").is_some() && value(&vars, "LAYERNOTIFY").is_some(), "{vars:?}");
 
-    // The added objects don't disturb CADCraft's own read of the file: the rectangle is there.
-    let back = cadcraft_io::read(&dwg, "rect.dwg").expect("CADCraft reads its own 2004 DWG");
+    // The added objects don't disturb ADD CAD's own read of the file: the rectangle is there.
+    let back = add_cad_io::read(&dwg, "rect.dwg").expect("ADD CAD reads its own 2004 DWG");
     assert_eq!(back.model.len(), 1);
 }
 
@@ -119,7 +119,7 @@ fn impossible_header_values_fall_back_to_the_defaults() {
 /// without the dictionary, so no dictionary is injected and the existing output stays as it was.
 #[test]
 fn an_ac1032_dwg_stays_as_it_was() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     // 2018 DWGs read fine in Aspire without the dictionary, so the latest format is unchanged.
     let d = rectangle();
     let dwg = write_with(&d, "rect.dwg", &SaveOptions { version: Some(Version::R2018), binary: false }).expect("write the DWG");

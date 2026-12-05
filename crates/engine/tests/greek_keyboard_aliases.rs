@@ -4,8 +4,8 @@
 
 use std::sync::Mutex;
 
-use cadcraft_engine::Session;
-use cadcraft_engine::doc::EntityKind;
+use add_cad_engine::Session;
+use add_cad_engine::doc::EntityKind;
 use serde_json::json;
 
 /// The alias store is process-wide: each test holds this while it changes the aliases.

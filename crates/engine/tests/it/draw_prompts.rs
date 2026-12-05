@@ -1,8 +1,8 @@
 //! Command-line behaviour of the SPLINE, POLYGON and CIRCLE prompt machines.
 
-use cadcraft_doc::EntityKind;
-use cadcraft_engine::Session;
-use cadcraft_geom::Vec2;
+use add_cad_doc::EntityKind;
+use add_cad_engine::Session;
+use add_cad_geom::Vec2;
 
 fn last(s: &Session) -> EntityKind {
     s.doc().unwrap().model.iter().last().map(|e| e.kind.clone()).unwrap()

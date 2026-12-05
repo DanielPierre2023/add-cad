@@ -1,43 +1,43 @@
 //! DXF data shared by the reader and the writer beyond plain entity geometry:
 //! dimension-variable group codes (DIMSTYLE records and the `ACAD` "DSTYLE" override xdata,
 //! both per the DXF Reference), arrowhead block names, extended-data helpers and the
-//! CADCraft-owned payloads (exact associativity, table flags, hatch gradients, parametric
+//! ADD CAD-owned payloads (exact associativity, table flags, hatch gradients, parametric
 //! constraints).
 //!
-//! CADCraft's own data lives under the registered application `CADCRAFT` (xdata) and the
-//! named-object-dictionary entries `CADCRAFT_CONSTRAINTS`, `CADCRAFT_LAYERSTATES`,
-//! `CADCRAFT_PLOTSTYLES`, `CADCRAFT_HANDSEED` and `CADCRAFT_MLEADERSTYLE` (XRECORDs). Other
+//! ADD CAD's own data lives under the registered application `ADD CAD` (xdata) and the
+//! named-object-dictionary entries `ADD_CAD_CONSTRAINTS`, `ADD_CAD_LAYERSTATES`,
+//! `ADD_CAD_PLOTSTYLES`, `ADD_CAD_HANDSEED` and `ADD_CAD_MLEADERSTYLE` (XRECORDs). Other
 //! readers keep or ignore them.
 
 use std::collections::HashMap;
 
-use cadcraft_color::Color;
-use cadcraft_doc::{ArrayParams, AssocSnap, Constraint, DimAssoc, DimStyle, Handle, LayerState, Parametric, PlotStyleTable};
-use cadcraft_render::Arrowhead;
+use add_cad_color::Color;
+use add_cad_doc::{ArrayParams, AssocSnap, Constraint, DimAssoc, DimStyle, Handle, LayerState, Parametric, PlotStyleTable};
+use add_cad_render::Arrowhead;
 use craft_dxf::{Tag, Version};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Registered application name of CADCraft's extended data.
-pub(crate) const APP: &str = "CADCRAFT";
+/// Registered application name of ADD CAD's extended data.
+pub(crate) const APP: &str = "ADD CAD";
 /// Named-object-dictionary key of the constraint XRECORD.
-pub(crate) const CONSTRAINTS_KEY: &str = "CADCRAFT_CONSTRAINTS";
+pub(crate) const CONSTRAINTS_KEY: &str = "ADD_CAD_CONSTRAINTS";
 /// Named-object-dictionary key of the saved layer states XRECORD.
-pub(crate) const LAYER_STATES_KEY: &str = "CADCRAFT_LAYERSTATES";
+pub(crate) const LAYER_STATES_KEY: &str = "ADD_CAD_LAYERSTATES";
 /// Named-object-dictionary key of the drawing's plot style tables XRECORD.
-pub(crate) const PLOT_STYLES_KEY: &str = "CADCRAFT_PLOTSTYLES";
+pub(crate) const PLOT_STYLES_KEY: &str = "ADD_CAD_PLOTSTYLES";
 /// Named-object-dictionary key of the annotative scaling XRECORD.
-pub(crate) const ANNOTATION_KEY: &str = "CADCRAFT_ANNOTATION";
+pub(crate) const ANNOTATION_KEY: &str = "ADD_CAD_ANNOTATION";
 /// Named-object-dictionary key of the plot style names dictionary (DXF Reference): its entries
 /// name `ACDBPLACEHOLDER` objects, and layers and objects point at them with group 390.
 pub(crate) const PLOT_STYLE_NAMES_KEY: &str = "ACAD_PLOTSTYLENAME";
 /// Named-object-dictionary key of the XRECORD holding the drawing's next entity handle (hex).
-pub(crate) const HANDSEED_KEY: &str = "CADCRAFT_HANDSEED";
+pub(crate) const HANDSEED_KEY: &str = "ADD_CAD_HANDSEED";
 /// Named-object-dictionary key of the XRECORD holding the current multileader style.
-pub(crate) const MLEADER_STYLE_KEY: &str = "CADCRAFT_MLEADERSTYLE";
+pub(crate) const MLEADER_STYLE_KEY: &str = "ADD_CAD_MLEADERSTYLE";
 /// Named-object-dictionary key of the XRECORD holding model space's current UCS name ($UCSNAME,
 /// which the DWG bridge drops).
-pub(crate) const UCS_NAME_KEY: &str = "CADCRAFT_UCSNAME";
+pub(crate) const UCS_NAME_KEY: &str = "ADD_CAD_UCSNAME";
 
 /// Whether the UCS at `origin` with axes `x`, `y` is exactly the named UCS `u` (to rounding):
 /// only then is the current UCS still that named one, read or written. The origin may differ by
@@ -45,20 +45,20 @@ pub(crate) const UCS_NAME_KEY: &str = "CADCRAFT_UCSNAME";
 /// significant digits (half a unit in the 15th is 5e-16 of the value), so 1e-14 of the value,
 /// plus 1e-9 near the World origin, covers it while even 1e12 away a 0.5 move is a different UCS.
 /// The axes match to 1e-9 of their length, so short axes turned to another direction don't.
-pub(crate) fn is_named_frame(u: &cadcraft_doc::Ucs, origin: cadcraft_geom::Vec3, x: cadcraft_geom::Vec3, y: cadcraft_geom::Vec3) -> bool {
-    let axis = |a: cadcraft_geom::Vec3, b: cadcraft_geom::Vec3| (a - b).len() <= 1e-9 * a.len().max(b.len());
+pub(crate) fn is_named_frame(u: &add_cad_doc::Ucs, origin: add_cad_geom::Vec3, x: add_cad_geom::Vec3, y: add_cad_geom::Vec3) -> bool {
+    let axis = |a: add_cad_geom::Vec3, b: add_cad_geom::Vec3| (a - b).len() <= 1e-9 * a.len().max(b.len());
     (origin - u.origin).len() <= 1e-9 + 1e-14 * origin.len() && axis(x, u.x_axis) && axis(y, u.y_axis)
 }
 
 /// The UCS table record named `name` whose frame the UCS at `origin`, `x`, `y` still is: the only
 /// case in which a current UCS (model space's or a layout's, read or written) keeps that name.
 pub(crate) fn named_ucs<'a>(
-    ucss: &'a [cadcraft_doc::Ucs],
+    ucss: &'a [add_cad_doc::Ucs],
     name: &str,
-    origin: cadcraft_geom::Vec3,
-    x: cadcraft_geom::Vec3,
-    y: cadcraft_geom::Vec3,
-) -> Option<&'a cadcraft_doc::Ucs> {
+    origin: add_cad_geom::Vec3,
+    x: add_cad_geom::Vec3,
+    y: add_cad_geom::Vec3,
+) -> Option<&'a add_cad_doc::Ucs> {
     let name = name.trim();
     if name.is_empty() {
         return None;
@@ -70,12 +70,12 @@ pub(crate) fn named_ucs<'a>(
 /// table order, so the named UCS of each of many layouts is found without scanning every UCS: a
 /// file of N layouts each naming one of N UCSs cost N² name comparisons (#1924).
 pub(crate) struct UcsNames<'a> {
-    ucss: &'a [cadcraft_doc::Ucs],
+    ucss: &'a [add_cad_doc::Ucs],
     at: std::collections::BTreeMap<String, Vec<usize>>,
 }
 
 impl<'a> UcsNames<'a> {
-    pub(crate) fn new(ucss: &'a [cadcraft_doc::Ucs]) -> Self {
+    pub(crate) fn new(ucss: &'a [add_cad_doc::Ucs]) -> Self {
         let mut at: std::collections::BTreeMap<String, Vec<usize>> = std::collections::BTreeMap::new();
         for (i, u) in ucss.iter().enumerate() {
             at.entry(u.name.to_ascii_lowercase()).or_default().push(i);
@@ -85,13 +85,7 @@ impl<'a> UcsNames<'a> {
 
     /// What [`named_ucs`] finds: the first UCS named `name` (without case) whose frame is
     /// `origin`, `x`, `y`.
-    pub(crate) fn named(
-        &self,
-        name: &str,
-        origin: cadcraft_geom::Vec3,
-        x: cadcraft_geom::Vec3,
-        y: cadcraft_geom::Vec3,
-    ) -> Option<&'a cadcraft_doc::Ucs> {
+    pub(crate) fn named(&self, name: &str, origin: add_cad_geom::Vec3, x: add_cad_geom::Vec3, y: add_cad_geom::Vec3) -> Option<&'a add_cad_doc::Ucs> {
         let name = name.trim();
         if name.is_empty() {
             return None;
@@ -103,7 +97,7 @@ impl<'a> UcsNames<'a> {
 
 /// Whether `x` and `y` can be a UCS's axes: finite, not zero and not along each other (relative
 /// to their lengths, so short but square axes are fine). Read and written by the same rule.
-pub(crate) fn usable_axes(x: cadcraft_geom::Vec3, y: cadcraft_geom::Vec3) -> bool {
+pub(crate) fn usable_axes(x: add_cad_geom::Vec3, y: add_cad_geom::Vec3) -> bool {
     x.is_finite() && y.is_finite() && x.len() > 1e-12 && y.len() > 1e-12 && x.cross(y).len() > 1e-9 * x.len() * y.len()
 }
 /// Most plot style tables and plot style names read from a file.
@@ -221,7 +215,7 @@ pub(crate) const DIMPOST: i32 = 3;
 /// Variables newer than R2000: DIMFXL, DIMJOGANG, DIMTFILL, DIMTFILLCLR, DIMARCSYM, DIMFXLON,
 /// DIMLTYPE, DIMLTEX1, DIMLTEX2. Files of a variable's [`newer_since`] version or later get it as
 /// a DIMSTYLE group (R2004, and R2007 for DIMTFILL and DIMTFILLCLR); older files get it in a
-/// style's `CADCRAFT` "DIMVARS" xdata (`1070 <code>` then the value, like DSTYLE) instead of a
+/// style's `ADD CAD` "DIMVARS" xdata (`1070 <code>` then the value, like DSTYLE) instead of a
 /// group an older reader doesn't expect. The reader takes both.
 pub(crate) const NEWER_CODES: &[i32] = &[49, 50, 69, 70, 90, 290, 345, 346, 347];
 /// The first version with [`NEWER_CODES`] as DIMSTYLE groups, except DIMTFILL and DIMTFILLCLR
@@ -460,7 +454,7 @@ pub(crate) fn read_dstyle(
     read_dimvar_list(xdata_list(xdata(tags, "ACAD"), "DSTYLE"), styles, blocks, ltypes)
 }
 
-/// A style's [`NEWER_CODES`] variables from its `CADCRAFT` "DIMVARS" xdata.
+/// A style's [`NEWER_CODES`] variables from its `ADD CAD` "DIMVARS" xdata.
 pub(crate) fn read_newer_dimvars(
     tags: &[Tag],
     styles: &HashMap<String, String>,
@@ -494,17 +488,17 @@ fn read_dimvar_list(
 }
 
 /// Xdata marker of the paper-space viewport (id 1) the writer adds to layouts that have none;
-/// CADCraft keeps that viewport implicit, so the reader drops it.
+/// ADD CAD keeps that viewport implicit, so the reader drops it.
 pub(crate) const PAPER_VIEW: &str = "PAPERVIEW";
 
-/// True for a VIEWPORT record carrying the [`PAPER_VIEW`] marker as the first string of its CADCraft
+/// True for a VIEWPORT record carrying the [`PAPER_VIEW`] marker as the first string of its ADD CAD
 /// xdata, where the writer puts it. Later strings are layer names (VPFROZEN, VPCOLORS), so a layer
 /// called PAPERVIEW does not count.
 pub(crate) fn is_paper_view(tags: &[Tag]) -> bool {
     xdata(tags, APP).iter().find(|t| t.code == 1000).is_some_and(|t| t.str().trim().eq_ignore_ascii_case(PAPER_VIEW))
 }
 
-/// Snap kinds in CADCraft's ASSOC xdata.
+/// Snap kinds in ADD CAD's ASSOC xdata.
 fn snap_code(s: &AssocSnap) -> i64 {
     match s {
         AssocSnap::Start => 0,
@@ -517,7 +511,7 @@ fn snap_code(s: &AssocSnap) -> i64 {
     }
 }
 
-/// Exact associativity as CADCraft xdata groups: per link `1000 point`, `1005 object`,
+/// Exact associativity as ADD CAD xdata groups: per link `1000 point`, `1005 object`,
 /// `1070 snap` and the snap's argument (`1040 angle`, `1005 other object`, `1071 vertex`).
 pub(crate) fn assoc_xdata(assoc: &[DimAssoc]) -> Vec<Tag> {
     let mut v = vec![Tag::s(1000, "ASSOC"), Tag::s(1002, "{")];
@@ -538,19 +532,19 @@ pub(crate) fn assoc_xdata(assoc: &[DimAssoc]) -> Vec<Tag> {
     v
 }
 
-/// An arc-length dimension as CADCraft xdata: `1000 ARCLEN`, `1002 {`, the arc centre as an xdata
+/// An arc-length dimension as ADD CAD xdata: `1000 ARCLEN`, `1002 {`, the arc centre as an xdata
 /// point (`1010`/`1020`/`1030`), `1002 }`. The record itself stays a standard aligned dimension
 /// (DXF has no arc-length DIMENSION type), so other programs still read it.
-pub(crate) fn arclen_xdata(center: cadcraft_geom::Vec3) -> Vec<Tag> {
+pub(crate) fn arclen_xdata(center: add_cad_geom::Vec3) -> Vec<Tag> {
     vec![Tag::s(1000, "ARCLEN"), Tag::s(1002, "{"), Tag::f(1010, center.x), Tag::f(1020, center.y), Tag::f(1030, center.z), Tag::s(1002, "}")]
 }
 
-/// Dimension marks as CADCraft xdata (`1000 MARKS`, `1002 {`, items, `1002 }`): `1000 JOGLINE`
+/// Dimension marks as ADD CAD xdata (`1000 MARKS`, `1002 {`, items, `1002 }`): `1000 JOGLINE`
 /// and a point; `1000 JOGGED`, the centre and the jog point; `1000 BREAK`, a point, `1040` size
 /// and `1070` auto; `1000 INSPECT`, `1070` shape, `1000` label and `1000` rate. Points are
 /// `1010/1020/1030`. The oblique angle is the standard group 52 instead.
-pub(crate) fn marks_xdata(m: &cadcraft_doc::DimMarks) -> Vec<Tag> {
-    let pt = |v: &mut Vec<Tag>, p: cadcraft_geom::Vec3| v.extend([Tag::f(1010, p.x), Tag::f(1020, p.y), Tag::f(1030, p.z)]);
+pub(crate) fn marks_xdata(m: &add_cad_doc::DimMarks) -> Vec<Tag> {
+    let pt = |v: &mut Vec<Tag>, p: add_cad_geom::Vec3| v.extend([Tag::f(1010, p.x), Tag::f(1020, p.y), Tag::f(1030, p.z)]);
     let mut v = Vec::new();
     if let Some(j) = m.jog_line {
         v.push(Tag::s(1000, "JOGLINE"));
@@ -580,12 +574,12 @@ pub(crate) fn marks_xdata(m: &cadcraft_doc::DimMarks) -> Vec<Tag> {
 
 /// The marks written by [`marks_xdata`] (no oblique angle); empty for other writers. Damaged
 /// items are skipped.
-pub(crate) fn read_marks(tags: &[Tag]) -> cadcraft_doc::DimMarks {
+pub(crate) fn read_marks(tags: &[Tag]) -> add_cad_doc::DimMarks {
     let list = xdata_list(xdata(tags, APP), "MARKS");
     let list = list.get(..list.len().min(MAX_XDATA_ITEMS)).unwrap_or(&[]);
-    let mut m = cadcraft_doc::DimMarks::default();
+    let mut m = add_cad_doc::DimMarks::default();
     let num = |i: usize, code: i32| list.get(i).filter(|t| t.code == code).map(Tag::f64).filter(|x| x.is_finite());
-    let point = |i: usize| Some(cadcraft_geom::Vec3::new(num(i, 1010)?, num(i + 1, 1020)?, num(i + 2, 1030)?));
+    let point = |i: usize| Some(add_cad_geom::Vec3::new(num(i, 1010)?, num(i + 1, 1020)?, num(i + 2, 1030)?));
     let text = |i: usize| list.get(i).filter(|t| t.code == 1000).map(Tag::str);
     for (i, t) in list.iter().enumerate() {
         if t.code != 1000 {
@@ -595,20 +589,20 @@ pub(crate) fn read_marks(tags: &[Tag]) -> cadcraft_doc::DimMarks {
             "JOGLINE" => m.jog_line = point(i + 1).or(m.jog_line),
             "JOGGED" => {
                 if let (Some(center), Some(jog)) = (point(i + 1), point(i + 4)) {
-                    m.jogged = Some(cadcraft_doc::JoggedRadius { center, jog });
+                    m.jogged = Some(add_cad_doc::JoggedRadius { center, jog });
                 }
             }
             "BREAK" => {
                 let size = list.get(i + 4).filter(|t| t.code == 1040).map(Tag::f64).filter(|x| x.is_finite() && *x > 0.0);
                 let auto = list.get(i + 5).filter(|t| t.code == 1070).is_some_and(|t| t.i64() != 0);
                 if let (Some(at), Some(size)) = (point(i + 1), size) {
-                    m.breaks.push(cadcraft_doc::DimBreak { at, size, auto });
+                    m.breaks.push(add_cad_doc::DimBreak { at, size, auto });
                 }
             }
             "INSPECT" => {
                 let shape = list.get(i + 1).filter(|t| t.code == 1070).and_then(|t| u8::try_from(t.i64()).ok()).filter(|s| *s <= 2);
                 if let (Some(shape), Some(label), Some(rate)) = (shape, text(i + 2), text(i + 3)) {
-                    m.inspect = Some(cadcraft_doc::Inspection { shape, label, rate });
+                    m.inspect = Some(add_cad_doc::Inspection { shape, label, rate });
                 }
             }
             _ => {}
@@ -618,13 +612,13 @@ pub(crate) fn read_marks(tags: &[Tag]) -> cadcraft_doc::DimMarks {
 }
 
 /// The arc centre written by [`arclen_xdata`]; None for other dimensions and other writers.
-pub(crate) fn read_arclen(tags: &[Tag]) -> Option<cadcraft_geom::Vec3> {
+pub(crate) fn read_arclen(tags: &[Tag]) -> Option<add_cad_geom::Vec3> {
     let list = xdata_list(xdata(tags, APP), "ARCLEN");
     let g = |c: i32| list.iter().find(|t| t.code == c).map(Tag::f64).filter(|v| v.is_finite());
-    Some(cadcraft_geom::Vec3::new(g(1010)?, g(1020)?, g(1030).unwrap_or(0.0)))
+    Some(add_cad_geom::Vec3::new(g(1010)?, g(1020)?, g(1030).unwrap_or(0.0)))
 }
 
-/// A viewport's frozen layer names as CADCraft xdata: `1000 VPFROZEN`, `1002 {`, one `1000` per layer, `1002 }`.
+/// A viewport's frozen layer names as ADD CAD xdata: `1000 VPFROZEN`, `1002 {`, one `1000` per layer, `1002 }`.
 pub(crate) fn frozen_xdata(layers: &[String]) -> Vec<Tag> {
     let mut v = vec![Tag::s(1000, "VPFROZEN"), Tag::s(1002, "{")];
     v.extend(layers.iter().map(|l| Tag::s(1000, l.clone())));
@@ -638,7 +632,7 @@ pub(crate) fn read_frozen(tags: &[Tag]) -> Vec<String> {
     list.iter().take(MAX_XDATA_ITEMS).filter(|t| t.code == 1000).map(Tag::str).collect()
 }
 
-/// A viewport's layer colour overrides as CADCraft xdata: `1000 VPCOLORS`, `1002 {`, then per override
+/// A viewport's layer colour overrides as ADD CAD xdata: `1000 VPCOLORS`, `1002 {`, then per override
 /// `1000 layer` and `1000 colour` (the [`Color::name`] text, which keeps true colours), `1002 }`.
 pub(crate) fn layer_colors_xdata(colors: &[(String, Color)]) -> Vec<Tag> {
     let mut v = vec![Tag::s(1000, "VPCOLORS"), Tag::s(1002, "{")];
@@ -659,7 +653,7 @@ pub(crate) fn read_layer_colors(tags: &[Tag]) -> Vec<(String, Color)> {
 
 const POINT_NAMES: [&str; 5] = ["defpt", "p13", "p14", "p15", "p16"];
 
-/// Associativity links from CADCraft xdata; malformed links are skipped.
+/// Associativity links from ADD CAD xdata; malformed links are skipped.
 pub(crate) fn read_assoc(tags: &[Tag]) -> Vec<DimAssoc> {
     let list = xdata_list(xdata(tags, APP), "ASSOC");
     let mut out = Vec::new();
@@ -704,7 +698,7 @@ pub(crate) fn read_assoc(tags: &[Tag]) -> Vec<DimAssoc> {
     out
 }
 
-/// The parametric payload stored in the `CADCRAFT_CONSTRAINTS` XRECORD.
+/// The parametric payload stored in the `ADD_CAD_CONSTRAINTS` XRECORD.
 #[derive(Serialize, Deserialize)]
 struct Payload {
     version: u32,
@@ -747,7 +741,7 @@ fn json_chunks(json: &str) -> Vec<String> {
     chars.chunks(250).map(|c| c.iter().collect()).collect()
 }
 
-/// An associative array's parameters as CADCraft xdata on its block record: `1000 ARRAY`,
+/// An associative array's parameters as ADD CAD xdata on its block record: `1000 ARRAY`,
 /// `1002 {`, the JSON text in `1000` strings short enough for the 255-byte limit even when
 /// characters are written as `\U+XXXX` escapes, `1002 }`.
 pub(crate) fn array_xdata(p: &ArrayParams) -> Vec<Tag> {
@@ -783,7 +777,7 @@ pub(crate) fn read_array(tags: &[Tag]) -> Option<ArrayParams> {
     p.is_valid().then_some(p)
 }
 
-/// The saved layer states stored in the `CADCRAFT_LAYERSTATES` XRECORD.
+/// The saved layer states stored in the `ADD_CAD_LAYERSTATES` XRECORD.
 #[derive(Serialize, Deserialize)]
 struct LayerStatesPayload {
     version: u32,
@@ -813,7 +807,7 @@ pub(crate) fn parse_layer_states(text: &str) -> Option<Vec<LayerState>> {
     Some(p.states)
 }
 
-/// The drawing's plot style tables stored in the `CADCRAFT_PLOTSTYLES` XRECORD.
+/// The drawing's plot style tables stored in the `ADD_CAD_PLOTSTYLES` XRECORD.
 #[derive(Serialize, Deserialize)]
 struct PlotStylesPayload {
     version: u32,
@@ -843,10 +837,10 @@ pub(crate) fn parse_plot_styles(text: &str) -> Option<Vec<PlotStyleTable>> {
     Some(p.tables.into_iter().map(PlotStyleTable::sanitized).filter(|t| !t.name.is_empty()).collect())
 }
 
-/// Annotative scaling stored in the `CADCRAFT_ANNOTATION` XRECORD: the current annotation scale
+/// Annotative scaling stored in the `ADD_CAD_ANNOTATION` XRECORD: the current annotation scale
 /// (CANNOSCALE), ANNOALLVISIBLE, the annotative blocks and the scales each annotative object
 /// supports, by handle. The DXF Reference doesn't document how objects refer to their scales,
-/// so this is CADCraft's own record; the scale list itself is the standard `ACAD_SCALELIST`.
+/// so this is ADD CAD's own record; the scale list itself is the standard `ACAD_SCALELIST`.
 #[derive(Default, Serialize, Deserialize)]
 pub(crate) struct AnnoPayload {
     version: u32,
@@ -863,7 +857,7 @@ pub(crate) struct AnnoPayload {
 #[derive(Serialize, Deserialize)]
 struct AnnoObject {
     handle: String,
-    scales: Vec<cadcraft_doc::AnnoScale>,
+    scales: Vec<add_cad_doc::AnnoScale>,
 }
 
 /// Most annotative objects read from one file.
@@ -871,7 +865,7 @@ const MAX_ANNO_OBJECTS: usize = 1_000_000;
 
 /// JSON chunks for the annotative scaling XRECORD, or `None` when nothing differs from a new
 /// drawing (1:1, ANNOALLVISIBLE 1, no annotative objects or blocks).
-pub(crate) fn anno_chunks(d: &cadcraft_doc::Drawing) -> Option<Vec<String>> {
+pub(crate) fn anno_chunks(d: &add_cad_doc::Drawing) -> Option<Vec<String>> {
     let cannoscale = d.header.str("CANNOSCALE", "1:1");
     let annoallvisible = d.header.i64("ANNOALLVISIBLE", 1);
     let blocks: Vec<String> = d.blocks.values().filter(|b| b.annotative).map(|b| b.name.clone()).collect();
@@ -879,7 +873,7 @@ pub(crate) fn anno_chunks(d: &cadcraft_doc::Drawing) -> Option<Vec<String>> {
         .model
         .iter()
         .chain(d.layouts.iter().flat_map(|l| l.entities.iter()))
-        .filter(|e| cadcraft_doc::is_annotative(e))
+        .filter(|e| add_cad_doc::is_annotative(e))
         .map(|e| AnnoObject { handle: e.handle.hex(), scales: e.common.anno_scales.clone() })
         .collect();
     if cannoscale == "1:1" && annoallvisible == 1 && blocks.is_empty() && objects.is_empty() {
@@ -900,7 +894,7 @@ pub(crate) fn parse_anno(text: &str) -> Option<AnnoPayload> {
 
 /// Apply a parsed annotative scaling record: variables, annotative blocks and each object's
 /// scales (invalid scales and objects that can't be annotative are skipped).
-pub(crate) fn apply_anno(d: &mut cadcraft_doc::Drawing, p: AnnoPayload) {
+pub(crate) fn apply_anno(d: &mut add_cad_doc::Drawing, p: AnnoPayload) {
     if let Some(c) = p.cannoscale.filter(|c| !c.trim().is_empty() && c.len() <= 255) {
         d.header.set_str("CANNOSCALE", &c);
     }
@@ -935,14 +929,14 @@ pub(crate) fn apply_anno(d: &mut cadcraft_doc::Drawing, p: AnnoPayload) {
         } else {
             continue;
         };
-        let mut scales: Vec<cadcraft_doc::AnnoScale> = Vec::new();
+        let mut scales: Vec<add_cad_doc::AnnoScale> = Vec::new();
         for s in o.scales.into_iter().filter(|s| s.is_valid() && !s.name.trim().is_empty()) {
-            if scales.len() < cadcraft_doc::MAX_SCALES && !scales.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name)) {
+            if scales.len() < add_cad_doc::MAX_SCALES && !scales.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name)) {
                 scales.push(s);
             }
         }
         store.modify(h, |e| {
-            if cadcraft_doc::can_be_annotative(&e.kind) {
+            if add_cad_doc::can_be_annotative(&e.kind) {
                 e.common.anno_scales = scales;
             }
         });
@@ -951,10 +945,10 @@ pub(crate) fn apply_anno(d: &mut cadcraft_doc::Drawing, p: AnnoPayload) {
 
 /// A SCALE object (DXF Reference, OBJECTS section): name (300), paper units (140), drawing
 /// units (141); `None` when unusable.
-pub(crate) fn read_scale(tags: &[Tag]) -> Option<cadcraft_doc::AnnoScale> {
+pub(crate) fn read_scale(tags: &[Tag]) -> Option<add_cad_doc::AnnoScale> {
     let name = tags.iter().find(|t| t.code == 300).map(Tag::str)?;
     let num = |c: i32| tags.iter().find(|t| t.code == c).map(Tag::f64);
-    let s = cadcraft_doc::AnnoScale::new(name.trim(), num(140)?, num(141)?);
+    let s = add_cad_doc::AnnoScale::new(name.trim(), num(140)?, num(141)?);
     (s.is_valid() && !s.name.is_empty() && s.name.len() <= 255).then_some(s)
 }
 
@@ -975,14 +969,14 @@ pub(crate) fn parse_constraints(text: &str) -> Option<(Vec<Constraint>, Parametr
 /// origin is the view's `target` (VIEWPORT and VPORT group 17, VIEW group 12) and their axes are
 /// turned by the view's `twist` (radians). Turning back keeps a twisted view on its part of the
 /// drawing however far that is from the origin; a non-finite result keeps the stored centre.
-pub(crate) fn dcs_center_to_model(c: cadcraft_geom::Vec2, twist: f64, target: cadcraft_geom::Vec2) -> cadcraft_geom::Vec2 {
-    let m = c.rotate(-twist) + if target.is_finite() { target } else { cadcraft_geom::Vec2::ZERO };
+pub(crate) fn dcs_center_to_model(c: add_cad_geom::Vec2, twist: f64, target: add_cad_geom::Vec2) -> add_cad_geom::Vec2 {
+    let m = c.rotate(-twist) + if target.is_finite() { target } else { add_cad_geom::Vec2::ZERO };
     if m.is_finite() { m } else { c }
 }
 
 /// The display-coordinate view centre a file stores for the drawing point `m` at the middle of
 /// a view with `twist`, its target at the origin (the inverse of [`dcs_center_to_model`]).
-pub(crate) fn model_center_to_dcs(m: cadcraft_geom::Vec2, twist: f64) -> cadcraft_geom::Vec2 {
+pub(crate) fn model_center_to_dcs(m: add_cad_geom::Vec2, twist: f64) -> add_cad_geom::Vec2 {
     let c = m.rotate(twist);
     if c.is_finite() { c } else { m }
 }
@@ -993,7 +987,7 @@ mod tests {
 
     #[test]
     fn every_dimvar_has_a_code() {
-        for (_, field) in cadcraft_doc::DIMVARS {
+        for (_, field) in add_cad_doc::DIMVARS {
             assert!(dim_code(field).is_some(), "{field} has no DXF group code");
         }
     }
@@ -1011,8 +1005,8 @@ mod tests {
     /// axes turned another way; unit axes still match to rounding.
     #[test]
     fn named_frame_axes_match_relative_to_their_length() {
-        use cadcraft_geom::Vec3;
-        let ucs = |x: Vec3, y: Vec3| cadcraft_doc::Ucs { name: "A".into(), origin: Vec3::ZERO, x_axis: x, y_axis: y };
+        use add_cad_geom::Vec3;
+        let ucs = |x: Vec3, y: Vec3| add_cad_doc::Ucs { name: "A".into(), origin: Vec3::ZERO, x_axis: x, y_axis: y };
         let tiny = ucs(Vec3::new(1e-10, 0.0, 0.0), Vec3::new(0.0, 1e-10, 0.0));
         assert!(is_named_frame(&tiny, Vec3::ZERO, tiny.x_axis, tiny.y_axis));
         assert!(!is_named_frame(&tiny, Vec3::ZERO, Vec3::new(0.0, 1e-10, 0.0), Vec3::new(-1e-10, 0.0, 0.0)));

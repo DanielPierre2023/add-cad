@@ -3,10 +3,10 @@
 //! Entity semantics: https://ezdxf.readthedocs.io/en/stable/dxfentities/text.html
 //! and https://ezdxf.readthedocs.io/en/stable/dxfentities/line.html
 
-use cadcraft_color::Color;
-use cadcraft_doc::{Circle, Common, Drawing, Entity, EntityKind, HAlign, Handle, Line, Space, Text, VAlign};
-use cadcraft_geom::Vec3;
-use cadcraft_io::{SaveOptions, Version, read, write_with};
+use add_cad_color::Color;
+use add_cad_doc::{Circle, Common, Drawing, Entity, EntityKind, HAlign, Handle, Line, Space, Text, VAlign};
+use add_cad_geom::Vec3;
+use add_cad_io::{SaveOptions, Version, read, write_with};
 use craft_dxf::{Tag, records, sections};
 
 use super::compare;

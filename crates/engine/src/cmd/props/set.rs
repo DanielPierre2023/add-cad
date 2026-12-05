@@ -3,12 +3,12 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use cadcraft_color::Color;
-use cadcraft_doc::{
+use add_cad_color::Color;
+use add_cad_doc::{
     AnnoScale, Arc, Circle, DimStyle, Dimension, Drawing, Entity, EntityKind, HAlign, Handle, Hatch, Insert, Line, Lineweight, MText, Text,
     Transparency, VAlign,
 };
-use cadcraft_geom::{Vec2, Vec3};
+use add_cad_geom::{Vec2, Vec3};
 use serde_json::{Value, json};
 
 use super::{parse_color, parse_transparency};
@@ -143,13 +143,13 @@ impl Prepared {
                     let height = num("height").filter(|x| *x > 0.0).unwrap_or(t.height);
                     let width_factor = num("widthFactor").filter(|x| *x > 0.0).unwrap_or(t.width_factor);
                     let rotation = num("rotation").map_or(t.rotation, f64::to_radians);
-                    let font = cadcraft_fonts::TextFont::resolve(&d.text_style(style).cloned().unwrap_or_default().font);
-                    let w = cadcraft_fonts::text_width(&font, value, height, width_factor);
+                    let font = add_cad_fonts::TextFont::resolve(&d.text_style(style).cloned().unwrap_or_default().font);
+                    let w = add_cad_fonts::text_width(&font, value, height, width_factor);
                     let w = if w.is_finite() && w > 1e-9 { w } else { height.max(1e-9) };
                     out.ends.insert(*h, Vec2::polar(t.justify_point(), w, rotation));
                 }
                 EntityKind::Dimension(dm) if moves_text => {
-                    out.text_pos.insert(*h, cadcraft_render::dimension_in(d, dm).text_pos);
+                    out.text_pos.insert(*h, add_cad_render::dimension_in(d, dm).text_pos);
                 }
                 _ => {}
             }
@@ -195,7 +195,7 @@ fn shift(t: &mut Text, d: Vec2) {
 
 /// Set a per-dimension override, replacing the same variable under another spelling (a DIM*
 /// name read from a file).
-fn set_override(dm: &mut cadcraft_doc::Dimension, field: &'static str, v: Value) {
+fn set_override(dm: &mut add_cad_doc::Dimension, field: &'static str, v: Value) {
     dm.overrides.retain(|k, _| DimStyle::field_name(k) != Some(field));
     dm.overrides.insert(field.to_string(), v);
 }
@@ -246,7 +246,7 @@ impl LeftOut {
         let mut free = Vec::new();
         for h in hs {
             let Some(e) = d.entity(h) else {
-                return Err(cadcraft_doc::DocError::NoEntity(h).into());
+                return Err(add_cad_doc::DocError::NoEntity(h).into());
             };
             if !seen.insert(h) {
                 continue;
@@ -383,7 +383,7 @@ pub(super) fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A multileader's text: its contents (#1081) and height.
-fn mleader<'c>(m: &mut cadcraft_doc::MLeader, c: &'c Call<'_>, used: &mut Used<'c>) {
+fn mleader<'c>(m: &mut add_cad_doc::MLeader, c: &'c Call<'_>, used: &mut Used<'c>) {
     let Some(t) = &mut m.text else { return };
     if let Some(v) = str_param(c.p, "text") {
         t.contents = v.replace('\n', "\\P");
@@ -401,9 +401,9 @@ fn common<'c>(e: &mut Entity, c: &'c Call<'_>, used: &mut Used<'c>) {
     let p = c.p;
     // Annotative: Yes supports the current annotation scale; No drops every scale.
     if let Some(a) = p.get("annotative").and_then(Value::as_bool)
-        && cadcraft_doc::can_be_annotative(&e.kind)
+        && add_cad_doc::can_be_annotative(&e.kind)
     {
-        cadcraft_doc::set_annotative(e, a, &c.anno_scale);
+        add_cad_doc::set_annotative(e, a, &c.anno_scale);
         if let EntityKind::Dimension(dm) = &mut e.kind {
             dm.block = None;
         }
@@ -486,11 +486,11 @@ fn circle(ci: &mut Circle, c: &Call<'_>, used: &mut Used<'_>) {
         used.insert("diameter");
     }
     if let Some(cf) = c.num("circumference").filter(|x| *x > 0.0) {
-        ci.radius = cf / cadcraft_geom::TAU;
+        ci.radius = cf / add_cad_geom::TAU;
         used.insert("circumference");
     }
     if let Some(a) = c.num("area").filter(|x| *x > 0.0) {
-        ci.radius = (a / cadcraft_geom::PI).sqrt();
+        ci.radius = (a / add_cad_geom::PI).sqrt();
         used.insert("area");
     }
 }
@@ -505,11 +505,11 @@ fn arc(a: &mut Arc, c: &Call<'_>, used: &mut Used<'_>) {
         used.insert("radius");
     }
     if let Some(x) = c.num("startAngle") {
-        a.start = cadcraft_geom::norm_angle(x.to_radians());
+        a.start = add_cad_geom::norm_angle(x.to_radians());
         used.insert("startAngle");
     }
     if let Some(x) = c.num("endAngle") {
-        a.end = cadcraft_geom::norm_angle(x.to_radians());
+        a.end = add_cad_geom::norm_angle(x.to_radians());
         used.insert("endAngle");
     }
 }
@@ -668,12 +668,12 @@ fn insert(i: &mut Insert, c: &Call<'_>, used: &mut Used<'_>) {
                 q.x = r.x;
                 q.y = r.y;
             }
-            t.rotation = cadcraft_geom::norm_angle(t.rotation + turn);
+            t.rotation = add_cad_geom::norm_angle(t.rotation + turn);
             if let Some(ml) = &mut a.multiline {
                 let r = ml.mtext.insert.xy().rotate_about(base, turn);
                 ml.mtext.insert.x = r.x;
                 ml.mtext.insert.y = r.y;
-                ml.mtext.rotation = cadcraft_geom::norm_angle(ml.mtext.rotation + turn);
+                ml.mtext.rotation = add_cad_geom::norm_angle(ml.mtext.rotation + turn);
             }
         }
         used.insert("rotation");
@@ -681,7 +681,7 @@ fn insert(i: &mut Insert, c: &Call<'_>, used: &mut Used<'_>) {
     if let Some(x) = c.num("scale").filter(|x| *x != 0.0) {
         // A new positive scale carries the attached attribute text with it, like SCALE about the insertion point.
         if x > 0.0 && i.scale.x > 0.0 {
-            let m = cadcraft_geom::Mat3::scale_about(i.insert.xy(), x / i.scale.x);
+            let m = add_cad_geom::Mat3::scale_about(i.insert.xy(), x / i.scale.x);
             for a in &mut i.attribs {
                 let mut k = EntityKind::Text(a.text.clone());
                 k.transform(&m);

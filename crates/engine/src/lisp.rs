@@ -6,7 +6,7 @@
 //! waits. Each drawing has its own symbols, as in AutoCAD. A run is one undo step.
 
 /// A block-definition entity and its successor in the block, by handle.
-pub type BlockSlots = HashMap<Handle, (Arc<cadcraft_doc::Entity>, Option<Handle>)>;
+pub type BlockSlots = HashMap<Handle, (Arc<add_cad_doc::Entity>, Option<Handle>)>;
 
 pub mod builtins;
 mod drawing;
@@ -20,7 +20,7 @@ pub mod value;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use cadcraft_doc::{Drawing, Handle};
+use add_cad_doc::{Drawing, Handle};
 
 use crate::{Input, Prompt, Session, undoctl};
 use eval::{Ctx, Machine, Need, Outcome};
@@ -57,11 +57,11 @@ pub struct Env {
     pub files: HashMap<u32, builtins::LispFile>,
     pub next_file: u32,
     /// Entities `entdel` deleted (it brings them back when called again), with their space.
-    pub deleted: HashMap<Handle, (cadcraft_doc::Space, Arc<cadcraft_doc::Entity>)>,
+    pub deleted: HashMap<Handle, (add_cad_doc::Space, Arc<add_cad_doc::Entity>)>,
     /// Every entity's handle in creation order (`entlast`, `entnext`), with clones of the spaces
     /// it was taken from (model space, then each layout): it is reused only while the drawing's
-    /// spaces still share every chunk with them ([`cadcraft_doc::EntityStore::same_as`]).
-    pub order: Option<(Vec<cadcraft_doc::EntityStore>, Arc<Vec<Handle>>)>,
+    /// spaces still share every chunk with them ([`add_cad_doc::EntityStore::same_as`]).
+    pub order: Option<(Vec<add_cad_doc::EntityStore>, Arc<Vec<Handle>>)>,
     /// Each block-definition entity with its successor in its block (None for the last), for the drawing
     /// it was taken from: `entnext`'s indexed lookup, which also tells whether a handle is a block's.
     pub block_next: Option<(usize, Arc<BlockSlots>)>,
@@ -69,7 +69,7 @@ pub struct Env {
     pub tblnext: HashMap<String, usize>,
     /// A block definition `entmake` has begun (a BLOCK list) and not yet ended (ENDBLK): the
     /// entities made meanwhile go into it, numbered when it ends.
-    pub pending_block: Option<(cadcraft_doc::Block, Vec<cadcraft_doc::Entity>)>,
+    pub pending_block: Option<(add_cad_doc::Block, Vec<add_cad_doc::Entity>)>,
     /// Entity names of non-graphic objects (dictionaries, table records, layouts).
     pub(crate) objects: objects::Names,
     /// The command history's length after LISP last printed a line: when something else wrote since
@@ -609,19 +609,18 @@ impl Session {
 
     /// The rubber band of a waiting `get…` function: a rectangle from `getcorner`'s corner, a
     /// line from the base point of the others. `None` when no routine waits for input.
-    pub(crate) fn lisp_preview(&self, cursor: cadcraft_geom::Vec2) -> Option<Vec<cadcraft_doc::EntityKind>> {
+    pub(crate) fn lisp_preview(&self, cursor: add_cad_geom::Vec2) -> Option<Vec<add_cad_doc::EntityKind>> {
         let Need::Get(req) = self.lisp.run.as_ref()?.waiting.as_ref()? else { return None };
-        let line =
-            |a: cadcraft_geom::Vec2, b: cadcraft_geom::Vec2| cadcraft_doc::EntityKind::Line(cadcraft_doc::Line { a: a.to3(0.0), b: b.to3(0.0) });
+        let line = |a: add_cad_geom::Vec2, b: add_cad_geom::Vec2| add_cad_doc::EntityKind::Line(add_cad_doc::Line { a: a.to3(0.0), b: b.to3(0.0) });
         // The base is a UCS point (as the routine gave it); the preview is drawn in world space.
         let ucs = self.input_ucs();
-        let Some(bu) = req.first.or(req.base).map(|p| cadcraft_geom::Vec2::new(p[0], p[1])) else { return Some(Vec::new()) };
+        let Some(bu) = req.first.or(req.base).map(|p| add_cad_geom::Vec2::new(p[0], p[1])) else { return Some(Vec::new()) };
         let b = ucs.to_wcs(bu);
         Some(match req.kind {
             input::GetKind::Corner => {
                 // The rectangle runs along the UCS axes, as the corner it returns is measured.
                 let cu = ucs.to_ucs(cursor);
-                let (c1, c2) = (ucs.to_wcs(cadcraft_geom::Vec2::new(cu.x, bu.y)), ucs.to_wcs(cadcraft_geom::Vec2::new(bu.x, cu.y)));
+                let (c1, c2) = (ucs.to_wcs(add_cad_geom::Vec2::new(cu.x, bu.y)), ucs.to_wcs(add_cad_geom::Vec2::new(bu.x, cu.y)));
                 vec![line(b, c1), line(c1, cursor), line(cursor, c2), line(c2, b)]
             }
             input::GetKind::Point | input::GetKind::Dist | input::GetKind::Angle { .. } => vec![line(b, cursor)],

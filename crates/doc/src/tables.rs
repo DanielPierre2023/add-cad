@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use cadcraft_color::Color;
-use cadcraft_geom::{Vec2, Vec3};
+use add_cad_color::Color;
+use add_cad_geom::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::{EntityStore, Lineweight};
@@ -128,7 +128,7 @@ impl Default for TextStyle {
     fn default() -> Self {
         TextStyle {
             name: "Standard".into(),
-            font: "CADCraft Stroke".into(),
+            font: "ADD CAD Stroke".into(),
             big_font: String::new(),
             height: 0.0,
             width_factor: 1.0,
@@ -818,23 +818,23 @@ pub struct PageSetup {
     /// Saving writes them back while they still describe `width_mm`, `height_mm` and
     /// `landscape`, so each program's convention for media defined wider than tall survives a
     /// round trip: AutoCAD stores a portrait size and a quarter turn, ZWCAD the media's own size
-    /// and no turn (#1463). `None` for page setups made in CADCraft.
+    /// and no turn (#1463). `None` for page setups made in ADD CAD.
     #[serde(skip)]
     pub file_paper: Option<(f64, f64, i64)>,
     /// The paper image origin (DXF groups 148/149, in plot paper units) as the file had it, so a
-    /// save keeps where the sheet sits; `None` for a page CADCraft made, written as 0,0 (#2109).
+    /// save keeps where the sheet sits; `None` for a page ADD CAD made, written as 0,0 (#2109).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_origin: Option<Vec2>,
     /// The plot layout flags (DXF group 70 of AcDbPlotSettings) as the file had them. Saving keeps
-    /// the bits CADCraft doesn't model (plot paper space last, plot with plot styles, standard
+    /// the bits ADD CAD doesn't model (plot paper space last, plot with plot styles, standard
     /// scale and the rest) as read instead of forcing its defaults (#3227); `None` for page setups
-    /// made in CADCraft.
+    /// made in ADD CAD.
     #[serde(skip)]
     pub file_plot_flags: Option<i64>,
     /// The standard scale the file chose (DXF group 75, such as 25 for 1:50) and the plot scale it
     /// was read with. While the scale is unchanged, saving keeps that choice and the standard scale
     /// flag instead of writing the scale as a custom one; `None` for a custom scale, scaled to
-    /// fit, or a page setup made in CADCraft.
+    /// fit, or a page setup made in ADD CAD.
     #[serde(skip)]
     pub file_standard_scale: Option<(i64, f64)>,
 }
@@ -896,7 +896,7 @@ pub struct Layout {
     #[serde(skip)]
     pub ucs_previous: Vec<Ucs>,
     /// The layout's limits (LAYOUT groups 10/11, lower left and upper right) as the file had
-    /// them; `None` for a layout CADCraft made, written as 0,0 to 12,9 (#2109).
+    /// them; `None` for a layout ADD CAD made, written as 0,0 to 12,9 (#2109).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limits: Option<(Vec2, Vec2)>,
 }
@@ -986,7 +986,7 @@ pub struct LayerState {
     pub name: String,
     pub layers: Vec<Layer>,
     /// The properties restoring sets ([`LayerState::ON`] …): AutoCAD's mask (group 91 of the
-    /// state's XRECORD). Bits CADCraft doesn't use are kept as read.
+    /// state's XRECORD). Bits ADD CAD doesn't use are kept as read.
     pub mask: u32,
     /// The layer restoring makes current; empty, or a layer the drawing doesn't have, leaves the
     /// current layer as it is (AutoCAD 2024, measured).

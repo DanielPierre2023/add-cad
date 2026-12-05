@@ -1,4 +1,4 @@
-//! The CADCraft drawing database.
+//! The ADD CAD drawing database.
 //!
 //! A [`Drawing`] holds the header variables, symbol tables (layers, linetypes, styles), block
 //! definitions, model space and paper-space layouts. Entity collections are copy-on-write
@@ -25,9 +25,9 @@ mod xclip;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use add_cad_color as color;
+pub use add_cad_geom as geom;
 pub use array::*;
-pub use cadcraft_color as color;
-pub use cadcraft_geom as geom;
 pub use constraint::*;
 pub use entity::*;
 pub use extents::{
@@ -51,7 +51,7 @@ pub use xclip::{ClipBoundary, MAX_CLIP_VERTICES};
 /// growth. A file's handles keep their identity, however high they are (#913, #939).
 pub const HANDLE_LIMIT: u64 = u64::MAX - 0xFFFF_FFFF;
 
-/// File data CADCraft doesn't model, kept for saving (#528).
+/// File data ADD CAD doesn't model, kept for saving (#528).
 pub mod dynblock;
 pub mod foreign;
 
@@ -101,7 +101,7 @@ impl Space {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drawing {
     pub header: Header,
-    /// File data CADCraft does not model, written back on save.
+    /// File data ADD CAD does not model, written back on save.
     pub foreign: std::sync::Arc<foreign::Foreign>,
     /// Layers in table order; [`Drawing::layer`] looks them up by name.
     pub layers: NamedList<Layer>,
@@ -163,7 +163,7 @@ pub struct Drawing {
     /// file), counted by the section they came from. Never written to a file.
     pub skipped_records: BTreeMap<String, usize>,
     /// A save option, set on the copy SAVEAS `portableFonts` writes: the file gets Windows fonts
-    /// for the Linux fonts of text styles, and each style keeps its own in CADCraft xdata, so the
+    /// for the Linux fonts of text styles, and each style keeps its own in ADD CAD xdata, so the
     /// drawing reopens with it. Never set on an open drawing.
     pub portable_fonts: bool,
     /// The pixels of the raster images that are loaded (IMAGE). Never written to a file.
@@ -251,9 +251,9 @@ impl Drawing {
     }
     /// The handle [`Drawing::new_handle`] gives out next (AutoCAD's `HANDSEED`), without taking it:
     /// the first one at or above the seed that nothing holds. It skips
-    /// - the handles the drawing's file gave the objects CADCraft writes itself
+    /// - the handles the drawing's file gave the objects ADD CAD writes itself
     ///   ([`foreign::Foreign::handles`]): AutoLISP names those objects by them, and a file
-    ///   CADCraft wrote numbers them above its `$HANDSEED` (#495);
+    ///   ADD CAD wrote numbers them above its `$HANDSEED` (#495);
     /// - handles an object or a file record being read holds in the reserved band above
     ///   [`HANDLE_LIMIT`]. A hostile or damaged file may name a `$HANDSEED` there, and a file
     ///   object may hold that same handle; the seed does not follow a file's handles in the band,
@@ -498,8 +498,8 @@ impl Drawing {
     }
 
     /// Bounds of the entities in a space that count in its extents ([`Drawing::in_extents`]).
-    pub fn extents(&self, space: &Space) -> cadcraft_geom::Bounds2 {
-        let mut b = cadcraft_geom::Bounds2::EMPTY;
+    pub fn extents(&self, space: &Space) -> add_cad_geom::Bounds2 {
+        let mut b = add_cad_geom::Bounds2::EMPTY;
         // One block-bounds cache for the whole space: every reference to a block reuses its
         // measured contents instead of measuring the definition again.
         let mut cache = BlockBoundsCache::default();

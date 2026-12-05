@@ -143,10 +143,10 @@ impl SelectThen {
                 // ARRAY's own limit, whatever MAXARRAY says, so a large selection can't run out of
                 // memory.
                 let copies = u64::from(n - 1).saturating_mul(u64::try_from(self.objs.len()).unwrap_or(u64::MAX));
-                if copies > cadcraft_doc::MAX_ARRAY_ITEMS {
+                if copies > add_cad_doc::MAX_ARRAY_ITEMS {
                     return Err(EngineError::Other(format!(
                         "The array would create {copies} objects; the limit is {}. Use fewer items or select fewer objects.",
-                        cadcraft_doc::MAX_ARRAY_ITEMS
+                        add_cad_doc::MAX_ARRAY_ITEMS
                     )));
                 }
                 self.copy_array = CopyArray::Items { n, fit: false };
@@ -585,7 +585,7 @@ impl Interactive for SelectThen {
                 Ok(Step::Done)
             }
             (Op::Mirror, 1, Input::Point(p)) => {
-                if p.near(self.pts[0], cadcraft_geom::EPS) {
+                if p.near(self.pts[0], add_cad_geom::EPS) {
                     return Err(EngineError::Other("Mirror line points must differ.".into()));
                 }
                 self.pts.push(p);

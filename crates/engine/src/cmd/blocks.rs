@@ -6,8 +6,8 @@ pub(in crate::cmd) mod purge;
 
 use std::sync::Arc;
 
-use cadcraft_doc::{Attrib, Block, Entity, EntityKind, HAlign, Handle, Insert, Text, VAlign};
-use cadcraft_geom::{Vec2, Vec3};
+use add_cad_doc::{Attrib, Block, Entity, EntityKind, HAlign, Handle, Insert, Text, VAlign};
+use add_cad_geom::{Vec2, Vec3};
 use serde_json::{Value, json};
 
 use super::helpers::v3;
@@ -132,7 +132,7 @@ pub(crate) fn object_attribs(e: &Entity) -> &[Attrib] {
 
 /// Whether any of `ents` refers to block `name`, directly or through nested block references,
 /// dimension blocks and multileader block content.
-pub(crate) fn references_block(d: &cadcraft_doc::Drawing, ents: &[Entity], name: &str) -> bool {
+pub(crate) fn references_block(d: &add_cad_doc::Drawing, ents: &[Entity], name: &str) -> bool {
     let mut todo: Vec<String> = ents.iter().filter_map(referenced_block).collect();
     let mut seen = std::collections::HashSet::new();
     while let Some(b) = todo.pop() {
@@ -357,7 +357,7 @@ fn run_block(s: &mut Session, p: &Value) -> Result<Value> {
             Arc::make_mut(b).annotative = true;
         }
         if let Some(h) = r {
-            d.modify_entity(h, |e| cadcraft_doc::set_annotative(e, true, &cur))?;
+            d.modify_entity(h, |e| add_cad_doc::set_annotative(e, true, &cur))?;
         }
     }
     Ok(json!({ "block": name, "insert": r.map(|h| h.hex()) }))
@@ -371,7 +371,7 @@ fn run_blockspalette(s: &mut Session, p: &Value) -> Result<Value> {
     let counting = bool_or(p, "references", true);
     let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     if counting {
-        let mut count = |store: &cadcraft_doc::EntityStore| {
+        let mut count = |store: &add_cad_doc::EntityStore| {
             for e in store.iter() {
                 if let Some(block) = referenced_block(e) {
                     let n = counts.entry(block.to_ascii_lowercase()).or_insert(0);
@@ -555,7 +555,7 @@ fn run_attdef(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_base(s: &mut Session, p: &Value) -> Result<Value> {
     let at = point_req("base", p, "at")?;
-    s.doc_mut()?.header.set("INSBASE", cadcraft_doc::HVal::Point(v3(at)));
+    s.doc_mut()?.header.set("INSBASE", add_cad_doc::HVal::Point(v3(at)));
     ok()
 }
 
@@ -563,9 +563,9 @@ fn run_list(s: &mut Session, _p: &Value) -> Result<Value> {
     let d = s.doc()?;
     // One object index for the whole listing: rebuilding it per block multiplies the block count
     // by the drawing's kept object count (CWE-407).
-    let objects = cadcraft_doc::dynblock::ObjectIndex::new(d);
+    let objects = add_cad_doc::dynblock::ObjectIndex::new(d);
     let block = |b: &Block| {
-        let dynamic = cadcraft_doc::dynblock::is_dynamic_block_in(d, &objects, &b.name);
+        let dynamic = add_cad_doc::dynblock::is_dynamic_block_in(d, &objects, &b.name);
         json!({"name": b.name, "entities": b.entities.len(), "base": [b.base.x, b.base.y], "description": b.description, "dynamic": dynamic})
     };
     Ok(json!({ "blocks": d.blocks.values().filter(|b| !b.anonymous).map(|b| block(b)).collect::<Vec<_>>() }))
@@ -579,7 +579,7 @@ fn run_dynamic(s: &mut Session, p: &Value) -> Result<Value> {
     if d.block(name).is_none() && !name.trim().eq_ignore_ascii_case("*Model_Space") {
         return Err(bad("blocks.dynamic", format!("no block `{name}`")));
     }
-    serde_json::to_value(cadcraft_doc::dynblock::dynamic_block(d, name)).map_err(|e| bad("blocks.dynamic", e.to_string()))
+    serde_json::to_value(add_cad_doc::dynblock::dynamic_block(d, name)).map_err(|e| bad("blocks.dynamic", e.to_string()))
 }
 
 /// The dynamic block a block reference shows, the values it was given and its custom properties
@@ -592,7 +592,7 @@ fn run_reference(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => return Err(bad("blocks.reference", "`handle` is not a block reference")),
         None => return Err(bad("blocks.reference", format!("no object {}", h.hex()))),
     }
-    let (Some(r), Some((_, properties))) = (cadcraft_doc::dynblock::reference(d, h), cadcraft_doc::dynblock::custom_properties(d, h)) else {
+    let (Some(r), Some((_, properties))) = (add_cad_doc::dynblock::reference(d, h), add_cad_doc::dynblock::custom_properties(d, h)) else {
         return Ok(Value::Null);
     };
     Ok(json!({ "definition": r.definition, "values": r.values, "properties": properties }))
@@ -615,8 +615,8 @@ fn run_reference_set(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "the reference is on a locked layer"));
     }
     let mut d = s.doc()?.clone();
-    cadcraft_doc::dynblock::set_property(&mut d, h, name, &value).map_err(|e| bad(cmd, e))?;
-    let properties = cadcraft_doc::dynblock::custom_properties(&d, h).map(|(_, p)| p).unwrap_or_default();
+    add_cad_doc::dynblock::set_property(&mut d, h, name, &value).map_err(|e| bad(cmd, e))?;
+    let properties = add_cad_doc::dynblock::custom_properties(&d, h).map(|(_, p)| p).unwrap_or_default();
     *s.doc_mut()? = d;
     Ok(json!({ "properties": properties }))
 }

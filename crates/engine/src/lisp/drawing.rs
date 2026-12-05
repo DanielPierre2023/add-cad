@@ -12,8 +12,8 @@ use std::collections::HashMap;
 
 use std::sync::{Arc, Mutex};
 
-use cadcraft_doc::{Entity, Handle, Space};
-use cadcraft_geom::Vec2;
+use add_cad_doc::{Entity, Handle, Space};
+use add_cad_geom::Vec2;
 use craft_dxf::Tag;
 
 use super::builtins::args_err;
@@ -205,7 +205,7 @@ fn to_json_bounded(v: &Value, depth: usize, budget: &mut u64) -> Option<serde_js
     })
 }
 
-/// Angle variables CADCraft reports and takes in degrees, as the SETVAR command shows them, which
+/// Angle variables ADD CAD reports and takes in degrees, as the SETVAR command shows them, which
 /// AutoLISP's `getvar` and `setvar` give and take in radians, as AutoCAD 2024's do: each of these
 /// set to 30 by the SETVAR command, or to `(/ pi 6)` by `setvar`, reads 0.5235987755982987.
 const RADIAN_VARS: [&str; 6] = ["ANGBASE", "CHAMFERD", "DIMJOGANG", "HPANG", "POLARANG", "SNAPANG"];
@@ -367,7 +367,7 @@ fn codec() -> Result<&'static crate::cmd::file::EntityCodec, LispError> {
     crate::cmd::file::entity_codec().ok_or_else(|| LispError::new("entity lists are not available in this build"))
 }
 
-fn space_of(d: &cadcraft_doc::Drawing, h: Handle) -> Option<Space> {
+fn space_of(d: &add_cad_doc::Drawing, h: Handle) -> Option<Space> {
     d.space_of(h)
 }
 
@@ -405,7 +405,7 @@ pub fn entget(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
 }
 
 /// The entity a list describes, as the reader makes it; a missing layer (8) is the current one.
-fn entity_from_list(ctx: &Ctx<'_>, list: &Value) -> Result<(String, cadcraft_doc::Common, cadcraft_doc::EntityKind), LispError> {
+fn entity_from_list(ctx: &Ctx<'_>, list: &Value) -> Result<(String, add_cad_doc::Common, add_cad_doc::EntityKind), LispError> {
     let (kind, mut tags) = list_to_groups(list)?;
     convert_angles(&kind, &mut tags, f64::to_degrees);
     if !tags.iter().any(|t| t.code == 8) {
@@ -414,7 +414,7 @@ fn entity_from_list(ctx: &Ctx<'_>, list: &Value) -> Result<(String, cadcraft_doc
     }
     match (codec()?.entity)(&kind, &tags) {
         // A type the reader only carries through (an unknown or invalid name) isn't made.
-        Some((_, cadcraft_doc::EntityKind::Unknown(_))) | None => Err(LispError::new(format!("bad DXF group: {kind} can't be made from this list"))),
+        Some((_, add_cad_doc::EntityKind::Unknown(_))) | None => Err(LispError::new(format!("bad DXF group: {kind} can't be made from this list"))),
         Some((common, k)) => Ok((kind, common, k)),
     }
 }
@@ -468,9 +468,9 @@ fn begin_block(ctx: &mut Ctx<'_>, list: &Value, tags: &[Tag]) -> Value {
     if flags & 4 != 0 || !(anonymous && name.starts_with('*') || crate::cmd::blocks::valid_block_name(&name)) {
         return Value::Nil;
     }
-    let mut b = cadcraft_doc::Block::new(&name);
+    let mut b = add_cad_doc::Block::new(&name);
     b.anonymous = anonymous;
-    b.base = cadcraft_geom::Vec3::new(
+    b.base = add_cad_geom::Vec3::new(
         group(10).map(Tag::f64).unwrap_or(0.0),
         group(20).map(Tag::f64).unwrap_or(0.0),
         group(30).map(Tag::f64).unwrap_or(0.0),
@@ -541,7 +541,7 @@ pub fn entmod(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
     }
     // A block reference's attributes are entities of their own in AutoCAD, which entmod of the
     // INSERT leaves alone; its list doesn't hold them, so they are kept from the reference.
-    if let (cadcraft_doc::EntityKind::Insert(new), cadcraft_doc::EntityKind::Insert(was)) = (&mut kind, &old.kind)
+    if let (add_cad_doc::EntityKind::Insert(new), add_cad_doc::EntityKind::Insert(was)) = (&mut kind, &old.kind)
         && new.attribs.is_empty()
     {
         new.attribs = was.attribs.clone();
@@ -594,7 +594,7 @@ pub fn entdel(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
 /// `b` holds the same handles as `a`, in the same chunks and order. A chunk `b` still shares
 /// with `a` (which is held, so its chunks stay alive) is the same; only a chunk an edit copied is
 /// compared handle by handle.
-fn same_handles(a: &cadcraft_doc::EntityStore, b: &cadcraft_doc::EntityStore) -> bool {
+fn same_handles(a: &add_cad_doc::EntityStore, b: &add_cad_doc::EntityStore) -> bool {
     if a.len() != b.len() {
         return false;
     }
@@ -768,7 +768,7 @@ pub fn ssget(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
             let (p1, p2) = (point(0)?, point(1)?);
             let s = &*ctx.s;
             let Ok(d) = s.doc() else { return Ok(Flow::Value(Value::Nil)) };
-            let bx = cadcraft_geom::Bounds2::from_points([p1, p2]);
+            let bx = add_cad_geom::Bounds2::from_points([p1, p2]);
             crate::select::select_window_in(d, &space, s.viewport_frozen(), bx, mode.as_deref() == Some("C"))
         }
         Some("F") | Some("WP") | Some("CP") => {
@@ -893,7 +893,7 @@ fn parse_filter_item(items: &[Value], i: &mut usize, depth: usize) -> Result<Fil
     })
 }
 
-fn matches_filter(d: &cadcraft_doc::Drawing, e: &Entity, f: &Filter) -> bool {
+fn matches_filter(d: &add_cad_doc::Drawing, e: &Entity, f: &Filter) -> bool {
     let groups = || match crate::cmd::file::entity_codec() {
         Some(c) => {
             let (kind, mut tags) = (c.groups)(d, e);
@@ -1040,17 +1040,17 @@ pub fn ssgetfirst(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
 
 // ---------------- symbol tables ----------------
 
-fn color_index(c: cadcraft_color::Color) -> i32 {
+fn color_index(c: add_cad_color::Color) -> i32 {
     match c {
-        cadcraft_color::Color::Index(i) => i32::from(i),
-        cadcraft_color::Color::ByBlock => 0,
-        cadcraft_color::Color::ByLayer => 256,
-        cadcraft_color::Color::True(_) => 7,
+        add_cad_color::Color::Index(i) => i32::from(i),
+        add_cad_color::Color::ByBlock => 0,
+        add_cad_color::Color::ByLayer => 256,
+        add_cad_color::Color::True(_) => 7,
     }
 }
 
 /// The records of a symbol table, as `tblsearch` lists them.
-fn table_records(d: &cadcraft_doc::Drawing, table: &str) -> Vec<Value> {
+fn table_records(d: &add_cad_doc::Drawing, table: &str) -> Vec<Value> {
     let pair = |c: i32, v: Value| Value::cons(Value::Int(c), v);
     match table {
         "LAYER" => d
@@ -1244,7 +1244,7 @@ fn trans_system(ctx: &mut Ctx<'_>, v: &Value) -> Result<crate::ucs::UcsFrame, Li
         // 2 the display system: in a plan view, the WCS turned back by the view's twist (X runs
         // right across the screen).
         Value::Int(2) => {
-            let twist = cadcraft_geom::norm_angle(ctx.s.state().map_or(0.0, |st| st.view().twist));
+            let twist = add_cad_geom::norm_angle(ctx.s.state().map_or(0.0, |st| st.view().twist));
             Ok(UcsFrame::WORLD.rotated_z(-twist))
         }
         Value::Int(1) => Ok(ctx.s.input_ucs()),
@@ -1253,7 +1253,7 @@ fn trans_system(ctx: &mut Ctx<'_>, v: &Value) -> Result<crate::ucs::UcsFrame, Li
         // DXF Reference), so their system is the WCS.
         Value::Ename(h) => {
             let frame = |e: &Entity| match e.kind {
-                cadcraft_doc::EntityKind::Line(_) | cadcraft_doc::EntityKind::Point(_) => Some(UcsFrame::WORLD),
+                add_cad_doc::EntityKind::Line(_) | add_cad_doc::EntityKind::Point(_) => Some(UcsFrame::WORLD),
                 _ => ocs(e.common.extrusion),
             };
             let found = match ctx.s.doc().map_err(|e| LispError::new(e.to_string()))?.entity(*h) {
@@ -1265,7 +1265,7 @@ fn trans_system(ctx: &mut Ctx<'_>, v: &Value) -> Result<crate::ucs::UcsFrame, Li
         // An extrusion direction: the OCS of objects with it.
         Value::Cons(_) => {
             let n = v.as_point().ok_or_else(|| LispError::bad_arg("coordinate system", v))?;
-            ocs(cadcraft_geom::Vec3::new(n[0], n[1], n[2])).ok_or_else(|| LispError::bad_arg("coordinate system", v))
+            ocs(add_cad_geom::Vec3::new(n[0], n[1], n[2])).ok_or_else(|| LispError::bad_arg("coordinate system", v))
         }
         other => Err(LispError::bad_arg("coordinate system", other)),
     }
@@ -1273,8 +1273,8 @@ fn trans_system(ctx: &mut Ctx<'_>, v: &Value) -> Result<crate::ucs::UcsFrame, Li
 
 /// The object coordinate system of extrusion direction `n` (the arbitrary axis algorithm of the
 /// DXF Reference): `None` for a direction with no length.
-fn ocs(n: cadcraft_geom::Vec3) -> Option<crate::ucs::UcsFrame> {
-    use cadcraft_geom::Vec3;
+fn ocs(n: add_cad_geom::Vec3) -> Option<crate::ucs::UcsFrame> {
+    use add_cad_geom::Vec3;
     let l = n.len();
     if !(l > 1e-12 && l.is_finite()) {
         return None;
@@ -1289,7 +1289,7 @@ fn ocs(n: cadcraft_geom::Vec3) -> Option<crate::ucs::UcsFrame> {
 /// display system (3): the viewport's scale, and where its view sits on the sheet. `None` for any
 /// other pair of systems, or with no active viewport (on the Model tab, or on the sheet itself,
 /// the two line up).
-fn viewport_to_paper(ctx: &Ctx<'_>, from: &Value, to: &Value, p: cadcraft_geom::Vec3, disp: bool) -> Option<cadcraft_geom::Vec3> {
+fn viewport_to_paper(ctx: &Ctx<'_>, from: &Value, to: &Value, p: add_cad_geom::Vec3, disp: bool) -> Option<add_cad_geom::Vec3> {
     let to_paper = match (from, to) {
         (Value::Int(2), Value::Int(3)) => true,
         (Value::Int(3), Value::Int(2)) => false,
@@ -1319,12 +1319,12 @@ pub fn trans(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
     let from = trans_system(ctx, &a[1])?;
     let to = trans_system(ctx, &a[2])?;
     let disp = a.get(3).is_some_and(|v| !v.is_nil());
-    let p = cadcraft_geom::Vec3::new(p[0], p[1], p[2]);
+    let p = add_cad_geom::Vec3::new(p[0], p[1], p[2]);
     let q = if let Some(q) = viewport_to_paper(ctx, &a[1], &a[2], p, disp) {
         q
     } else if disp {
         let w = from.x * p.x + from.y * p.y + from.z() * p.z;
-        cadcraft_geom::Vec3::new(w.dot(to.x), w.dot(to.y), w.dot(to.z()))
+        add_cad_geom::Vec3::new(w.dot(to.x), w.dot(to.y), w.dot(to.z()))
     } else {
         to.to_ucs3(from.to_wcs3(p))
     };

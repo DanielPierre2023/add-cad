@@ -1,11 +1,11 @@
-//! What a DXF file holds that CADCraft does not model, kept as raw groups so that saving writes
+//! What a DXF file holds that ADD CAD does not model, kept as raw groups so that saving writes
 //! it back (#528): entities and objects of other types, other applications' xdata, extension
 //! dictionaries, persistent reactors, colour book colours and other unmodelled entity properties.
 //!
 //! Reading ([`read`]) keeps the data with the file's handles in [`Drawing::foreign`], plus the
-//! role of every handle it refers to that CADCraft writes itself (a table record, a block, the
+//! role of every handle it refers to that ADD CAD writes itself (a table record, a block, the
 //! named object dictionary…). Writing ([`finish`]) runs over the finished tag list: it places the
-//! entities of types CADCraft doesn't model among the written ones (the entity writer leaves them
+//! entities of types ADD CAD doesn't model among the written ones (the entity writer leaves them
 //! out), puts the data back on the records that still exist and points each reference at what now
 //! has the role it named. Kept objects get new handles above the written ones (so they never
 //! collide with the handles the writer hands out). A reference to something that is gone is
@@ -16,12 +16,12 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use cadcraft_doc::foreign::{Foreign, ForeignExtra, ForeignKey, ForeignObject, class_group, class_index, class_number, proxy_has_string_stream};
-use cadcraft_doc::{Drawing, Entity, EntityKind, Handle, RawTag, Unknown};
+use add_cad_doc::foreign::{Foreign, ForeignExtra, ForeignKey, ForeignObject, class_group, class_index, class_number, proxy_has_string_stream};
+use add_cad_doc::{Drawing, Entity, EntityKind, Handle, RawTag, Unknown};
 use craft_dxf::{SectionRef, Tag, Version};
 
-/// Named object dictionary entries CADCraft writes itself from its model (plus every key that
-/// starts with `CADCRAFT`): they are read into the model, not kept raw. A change that starts
+/// Named object dictionary entries ADD CAD writes itself from its model (plus every key that
+/// starts with `ADD CAD`): they are read into the model, not kept raw. A change that starts
 /// modelling another entry adds it here. (An entry the writer writes is also never written
 /// twice: the kept one is left out.)
 const MODELLED_KEYS: &[&str] = &[
@@ -37,14 +37,14 @@ const MODELLED_KEYS: &[&str] = &[
 ];
 
 /// Extension dictionary entries not kept raw: dimension associativity and the LAYER table's layer
-/// states (CADCraft reads and rewrites them), draw order and annotation scale contexts (written
+/// states (ADD CAD reads and rewrites them), draw order and annotation scale contexts (written
 /// from their own models by the changes that model them; stale copies would contradict the
 /// drawing).
 const MODELLED_XDICT_KEYS: &[&str] = &["ACAD_DIMASSOC", "ACAD_LAYERSTATES", "ACAD_SORTENTS", "ACDBCONTEXTDATAMANAGER"];
 
-/// Applications whose xdata CADCraft reads and writes itself. `ACAD` holds dimension overrides
+/// Applications whose xdata ADD CAD reads and writes itself. `ACAD` holds dimension overrides
 /// (DSTYLE) on dimensions and dimension styles; elsewhere it is kept.
-const OWN_APPS: &[&str] = &["CADCRAFT", "ACADANNOTATIVE", "ACCMTRANSPARENCY", "ACAECLAYERSTANDARD"];
+const OWN_APPS: &[&str] = &["ADD CAD", "ACADANNOTATIVE", "ACCMTRANSPARENCY", "ACAECLAYERSTANDARD"];
 
 /// Most objects kept from one file.
 const MAX_OBJECTS: usize = 1_000_000;
@@ -176,7 +176,7 @@ fn is_dictionary(kind: &str) -> bool {
 
 fn modelled_key(key: &str) -> bool {
     let k = up(key);
-    k.starts_with("CADCRAFT") || MODELLED_KEYS.contains(&k.as_str())
+    k.starts_with("ADD CAD") || MODELLED_KEYS.contains(&k.as_str())
 }
 
 /// The roles of a file's handles (see [`ForeignKey`]): table records and tables by type and
@@ -305,7 +305,7 @@ fn put_xdata(d: &mut Drawing, mut xdata: HashMap<Handle, Vec<RawTag>>) {
     if xdata.is_empty() {
         return;
     }
-    let mut give = |store: &mut cadcraft_doc::EntityStore| {
+    let mut give = |store: &mut add_cad_doc::EntityStore| {
         let hs: Vec<Handle> = store.iter().map(|e| e.handle).filter(|h| xdata.contains_key(h)).collect();
         for h in hs {
             if let Some(xd) = xdata.remove(&h) {
@@ -326,7 +326,7 @@ fn put_xdata(d: &mut Drawing, mut xdata: HashMap<Handle, Vec<RawTag>>) {
 pub(crate) fn read(secs: &[SectionRef<'_>], d: &mut Drawing) {
     let get = |name: &str| secs.iter().find(|s| s.name == name).map(|s| split(s.tags)).unwrap_or_default();
     let (classes, tables, blocks, entities, objects) = (get("CLASSES"), get("TABLES"), get("BLOCKS"), get("ENTITIES"), get("OBJECTS"));
-    // The drawing's entities by handle: whether each is of a type CADCraft doesn't model.
+    // The drawing's entities by handle: whether each is of a type ADD CAD doesn't model.
     let ents = entity_types(d);
     let ids = identities(&tables, &blocks, &objects);
     // Extension dictionaries of entities and records: owner → dictionary.
@@ -396,7 +396,7 @@ pub(crate) fn read(secs: &[SectionRef<'_>], d: &mut Drawing) {
             f.records.entry(key).or_insert(x);
         }
     }
-    // The classes of kept objects and of entities of types CADCraft doesn't model.
+    // The classes of kept objects and of entities of types ADD CAD doesn't model.
     let mut types: HashSet<String> = f.objects.iter().map(|o| up(&o.kind)).collect();
     types.extend(all_entities(d).filter_map(|e| match &e.kind {
         EntityKind::Unknown(u) => Some(up(&u.dxf_type)),
@@ -461,7 +461,7 @@ pub(crate) fn read(secs: &[SectionRef<'_>], d: &mut Drawing) {
     // the DWG writer must read as the file's version, and nearly every file has some (ACAD).
     let appids = tables.iter().filter(|(k, _, _)| k == "APPID").filter_map(|(_, _, t)| val(t, 2)).map(|n| n.trim().to_string());
     f.appids = appids.take(MAX_OBJECTS).collect();
-    // The file's handles of the objects CADCraft writes itself (AutoLISP's `handent`).
+    // The file's handles of the objects ADD CAD writes itself (AutoLISP's `handent`).
     f.handles = ids.iter().filter(|(h, _)| !ents.contains_key(*h)).filter_map(|(h, k)| Some((handle(h)?, k.clone()))).take(MAX_OBJECTS).collect();
     if !f.is_empty() || !f.handles.is_empty() {
         d.foreign = Arc::new(f);
@@ -674,9 +674,9 @@ pub(crate) fn data_store(tags: &mut Vec<Tag>, d: &Drawing, modern: bool) {
     let first = ds.iter().position(|t| t.code == 0).unwrap_or(ds.len());
     out.extend(ds.iter().take(first).map(tag));
     let mut records = 0usize;
-    for rec in cadcraft_doc::foreign::data_store_records(ds) {
+    for rec in add_cad_doc::foreign::data_store_records(ds) {
         let is_record = rec.first().is_some_and(|t| t.value.trim().eq_ignore_ascii_case("ACDSRECORD"));
-        let owner = cadcraft_doc::foreign::data_store_owner(rec).map(|t| norm(&t.value));
+        let owner = add_cad_doc::foreign::data_store_owner(rec).map(|t| norm(&t.value));
         if !is_record || owner.as_ref().is_some_and(|h| written.contains(h)) {
             records += usize::from(is_record);
             out.extend(rec.iter().map(tag));
@@ -801,7 +801,7 @@ fn strip_entries(tags: &mut Vec<RawTag>) {
     *tags = out;
 }
 
-/// An entity of a type CADCraft doesn't model, as read, with its handle, owner, space and layer
+/// An entity of a type ADD CAD doesn't model, as read, with its handle, owner, space and layer
 /// from the drawing. Its reactors, extension dictionary and xdata are added by [`finish`] (they
 /// are kept with the drawing's other foreign data); its references are remapped there too.
 pub(crate) fn unknown_entity(u: &Unknown, e: &Entity, owner: &str, paper: bool) -> Vec<Tag> {
@@ -1098,7 +1098,7 @@ fn extra_for<'a>(f: &'a Foreign, xd: &XdataOf, rec: &Rec, body: &[Tag], block: &
     }
 }
 
-/// Entities' own xdata ([`cadcraft_doc::Common::xdata`]), by handle.
+/// Entities' own xdata ([`add_cad_doc::Common::xdata`]), by handle.
 type XdataOf<'a> = HashMap<Handle, &'a [RawTag]>;
 
 /// The extras of entity `h`: what the drawing keeps for it, with the entity's own xdata.
@@ -1198,7 +1198,7 @@ pub(crate) fn finish(
     let renumber = |old| proxy_class_number(f, &numbers, old);
     // A proxy is dropped when its class isn't written, or when its strings have no place here.
     let no_room = |t: &[(i32, &str)]| !strings && proxy_has_string_stream(t.iter().copied());
-    // Entities of types CADCraft doesn't model, placed among the written ones.
+    // Entities of types ADD CAD doesn't model, placed among the written ones.
     let mut planned = plan_unknown(d, &recs, tags, &roles, modern, target_modern);
     for list in planned.values_mut() {
         list.retain_mut(|(_, t)| {
@@ -1489,7 +1489,7 @@ fn source_class_record(f: &Foreign, record: &Rec, recs: &[Rec], tags: &[Tag], cl
     false
 }
 
-/// Where the entities of types CADCraft doesn't model go: each before the next written entity of
+/// Where the entities of types ADD CAD doesn't model go: each before the next written entity of
 /// its space or block (else at the end of it), as `(section, record)` lists by the index of the
 /// record they precede. Owners come from the written block records.
 fn plan_unknown(
@@ -1515,12 +1515,12 @@ fn plan_unknown(
         recs.iter().skip(i).find(|r| r.kind == "ENDBLK").map(|r| r.start)
     };
     let br = |name: &str| roles.get(&("BLOCK_RECORD".to_string(), up(name))).cloned();
-    let first_at = |s: &cadcraft_doc::EntityStore| s.iter().find_map(|e| at.get(&e.handle.hex()).copied());
+    let first_at = |s: &add_cad_doc::EntityStore| s.iter().find_map(|e| at.get(&e.handle.hex()).copied());
     // The LAYER table as written: proxy graphics name layers by their index in it (#3094).
     let written_layers: Vec<String> = recs.iter().filter(|r| r.sec == "TABLES" && r.kind == "LAYER").filter_map(|r| val(body(r), 2)).collect();
     let layouts = d.paper_space_layouts();
     // (entities, owner, paper space, end of the space, section)
-    let mut stores: Vec<(&cadcraft_doc::EntityStore, Option<String>, bool, Option<usize>, &str)> = Vec::new();
+    let mut stores: Vec<(&add_cad_doc::EntityStore, Option<String>, bool, Option<usize>, &str)> = Vec::new();
     let model_end = layouts.first().and_then(|l| first_at(&l.entities)).or(ents_end);
     stores.push((&d.model, br("*Model_Space"), false, model_end, "ENTITIES"));
     for (i, l) in layouts.iter().enumerate() {
@@ -1540,8 +1540,8 @@ fn plan_unknown(
         for e in store.iter() {
             match &e.kind {
                 EntityKind::Unknown(u) => {
-                    if (modern && cadcraft_doc::foreign::sat_text_acis(u, e.handle, &stored))
-                        || (!target_modern && cadcraft_doc::foreign::acis_left_out(u, e.handle, &stored, false))
+                    if (modern && add_cad_doc::foreign::sat_text_acis(u, e.handle, &stored))
+                        || (!target_modern && add_cad_doc::foreign::acis_left_out(u, e.handle, &stored, false))
                     {
                         continue;
                     }
@@ -1798,7 +1798,7 @@ fn seed(tags: &[Tag]) -> u64 {
 /// New handles for records added to written tags: above the seed and every handle written, and
 /// never one a record already holds. A file may hold the top handle (#913): then counting on from
 /// it would give every added record that same handle, so past the top of the range the numbering
-/// goes on in the reserved band above [`cadcraft_doc::HANDLE_LIMIT`], skipping the handles there.
+/// goes on in the reserved band above [`add_cad_doc::HANDLE_LIMIT`], skipping the handles there.
 struct Fresh {
     next: u64,
     used: HashSet<u64>,
@@ -1808,7 +1808,7 @@ impl Fresh {
     fn new(tags: &[Tag]) -> Self {
         let used: HashSet<u64> =
             tags.iter().filter(|t| t.code == 5 || t.code == 105).filter_map(|t| Handle::parse_hex(&t.str())).map(|h| h.0).collect();
-        let above = used.iter().max().map_or(0, |h| h.checked_add(1).unwrap_or(cadcraft_doc::HANDLE_LIMIT));
+        let above = used.iter().max().map_or(0, |h| h.checked_add(1).unwrap_or(add_cad_doc::HANDLE_LIMIT));
         Fresh { next: seed(tags).max(above), used }
     }
     /// The next free handle. Each handle skipped is one a record holds, so the walk is bounded
@@ -1816,7 +1816,7 @@ impl Fresh {
     fn take(&mut self) -> u64 {
         for _ in 0..self.used.len().saturating_add(2) {
             let h = self.next;
-            self.next = h.checked_add(1).unwrap_or(cadcraft_doc::HANDLE_LIMIT);
+            self.next = h.checked_add(1).unwrap_or(add_cad_doc::HANDLE_LIMIT);
             if h != 0 && self.used.insert(h) {
                 return h;
             }

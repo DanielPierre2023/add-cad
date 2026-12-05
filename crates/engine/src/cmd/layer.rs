@@ -3,8 +3,8 @@
 mod prompts;
 mod state_prompts;
 
-use cadcraft_color::Color;
-use cadcraft_doc::{EntityKind, Layer, Lineweight};
+use add_cad_color::Color;
+use add_cad_doc::{EntityKind, Layer, Lineweight};
 use serde_json::{Value, json};
 
 use super::machines::SelectRun;
@@ -103,7 +103,7 @@ fn run_list(s: &mut Session, _p: &Value) -> Result<Value> {
 
 /// Lower-case names of layers that have objects on them (model, layouts and block definitions),
 /// or that proxy graphics draw on: AutoCAD keeps those too.
-pub fn used_layers(d: &cadcraft_doc::Drawing) -> std::collections::HashSet<String> {
+pub fn used_layers(d: &add_cad_doc::Drawing) -> std::collections::HashSet<String> {
     let mut set = std::collections::HashSet::new();
     let ents = d.model.iter().chain(d.layouts.iter().flat_map(|l| l.entities.iter())).chain(d.blocks.values().flat_map(|b| b.entities.iter()));
     for e in ents.take(5_000_000) {
@@ -183,7 +183,7 @@ fn apply(l: &mut Layer, p: &Value) -> Result<()> {
 
 /// The loaded linetype named by `linetype`, if given: a layer cannot use ByLayer, ByBlock or a
 /// linetype the drawing does not have.
-fn loaded_linetype(d: &cadcraft_doc::Drawing, cmd: &str, p: &Value) -> Result<Option<String>> {
+fn loaded_linetype(d: &add_cad_doc::Drawing, cmd: &str, p: &Value) -> Result<Option<String>> {
     let Some(lt) = str_param(p, "linetype") else { return Ok(None) };
     if lt.eq_ignore_ascii_case("ByLayer") || lt.eq_ignore_ascii_case("ByBlock") {
         return Err(bad(cmd, "a layer linetype cannot be ByLayer or ByBlock"));
@@ -270,7 +270,7 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
     ok()
 }
 
-fn repoint(store: &mut cadcraft_doc::EntityStore, old: &str, new: &str) {
+fn repoint(store: &mut add_cad_doc::EntityStore, old: &str, new: &str) {
     let hs: Vec<_> = store.iter().filter(|e| e.common.layer.eq_ignore_ascii_case(old)).map(|e| e.handle).collect();
     for h in hs {
         store.modify(h, |e| e.common.layer = new.to_string());
@@ -288,14 +288,14 @@ fn run_current(s: &mut Session, p: &Value) -> Result<Value> {
     ok()
 }
 
-fn prev_push(d: &mut cadcraft_doc::Drawing) {
+fn prev_push(d: &mut add_cad_doc::Drawing) {
     let snap = serde_json::to_string(&d.layers).unwrap_or_default();
-    d.header.set_str("CADCRAFT_LAYERP", &snap);
+    d.header.set_str("ADD_CAD_LAYERP", &snap);
 }
 
 fn run_layerp(s: &mut Session, _p: &Value) -> Result<Value> {
     let d = s.doc_mut()?;
-    let snap = d.header.str("CADCRAFT_LAYERP", "");
+    let snap = d.header.str("ADD_CAD_LAYERP", "");
     let layers: Vec<Layer> = serde_json::from_str(&snap).map_err(|_| bad("layerp", "No previous layer state."))?;
     d.layers = layers.into();
     Ok(json!({"message": "Restored previous layer states."}))
@@ -359,7 +359,7 @@ fn run_layiso(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let d = s.doc_mut()?;
     prev_push(d);
-    d.header.set_str("CADCRAFT_LAYISO", &serde_json::to_string(&d.layers).unwrap_or_default());
+    d.header.set_str("ADD_CAD_LAYISO", &serde_json::to_string(&d.layers).unwrap_or_default());
     for l in &mut d.layers {
         if !keep.iter().any(|k| k.eq_ignore_ascii_case(&l.name)) {
             l.on = false;
@@ -373,7 +373,7 @@ fn run_layiso(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_layuniso(s: &mut Session, _p: &Value) -> Result<Value> {
     let d = s.doc_mut()?;
-    let snap = d.header.str("CADCRAFT_LAYISO", "");
+    let snap = d.header.str("ADD_CAD_LAYISO", "");
     let layers: Vec<Layer> = serde_json::from_str(&snap).map_err(|_| bad("layuniso", "No isolated layers."))?;
     d.layers = layers.into();
     ok()
@@ -405,7 +405,7 @@ fn all_layers(s: &mut Session, f: fn(&mut Layer)) -> Result<Value> {
 }
 
 fn run_state_save(s: &mut Session, p: &Value) -> Result<Value> {
-    use cadcraft_doc::LayerState as S;
+    use add_cad_doc::LayerState as S;
     let name = str_param(p, "name").ok_or_else(|| bad("layerstate.save", "`name` is required"))?.to_string();
     // As -LAYER stAte Save and layerstate.rename take names: none empty, over 255 characters, with a
     // control character or with one AutoCAD 2024 refuses (measured for Save).
@@ -439,7 +439,7 @@ fn run_state_save(s: &mut Session, p: &Value) -> Result<Value> {
 /// The saved state called `name`: the one spelled so, else the first whose name differs only in
 /// case. AutoCAD 2024 finds layer states without regard to case (measured: Restore, Edit, Name
 /// and Delete of `s1` reach `S1`); case is compared as for layers and view snapshots.
-pub(super) fn state_index(d: &cadcraft_doc::Drawing, name: &str) -> Option<usize> {
+pub(super) fn state_index(d: &add_cad_doc::Drawing, name: &str) -> Option<usize> {
     d.layer_states.iter().position(|st| st.name == name).or_else(|| d.layer_states.iter().position(|st| st.name.eq_ignore_ascii_case(name)))
 }
 
@@ -455,8 +455,8 @@ fn run_state_restore(s: &mut Session, p: &Value) -> Result<Value> {
 /// names, when the drawing has it and the restore doesn't leave it frozen, then on each drawing
 /// layer the state names (without regard to case) the properties its mask covers. The current
 /// layer is never frozen; other properties (descriptions, names) stay as they are.
-pub(crate) fn restore_state(d: &mut cadcraft_doc::Drawing, st: &cadcraft_doc::LayerState) {
-    use cadcraft_doc::LayerState as S;
+pub(crate) fn restore_state(d: &mut add_cad_doc::Drawing, st: &add_cad_doc::LayerState) {
+    use add_cad_doc::LayerState as S;
     // A frozen layer only thaws with Frozen in the mask and an entry of its own: without one
     // AutoCAD 2024 keeps the current layer (measured).
     let thaws = |l: &Layer| st.mask & S::FROZEN != 0 && st.layers.iter().any(|saved| saved.name.eq_ignore_ascii_case(&l.name));
@@ -505,7 +505,7 @@ pub(crate) fn restore_state(d: &mut cadcraft_doc::Drawing, st: &cadcraft_doc::La
 /// Put the saved layers back over the drawing's layers of the same name (without regard to case);
 /// saved layers the drawing no longer has are skipped. Both lists can come from a file, so the
 /// drawing's layers are looked up in an index rather than scanned per saved layer.
-pub(crate) fn restore_layers(d: &mut cadcraft_doc::Drawing, saved: Vec<Layer>) {
+pub(crate) fn restore_layers(d: &mut add_cad_doc::Drawing, saved: Vec<Layer>) {
     let index = layer_index(d);
     for layer in saved {
         if let Some(l) = index.get(&layer.name.to_ascii_lowercase()).and_then(|&i| d.layers.get_mut(i)) {
@@ -516,7 +516,7 @@ pub(crate) fn restore_layers(d: &mut cadcraft_doc::Drawing, saved: Vec<Layer>) {
 
 /// The drawing's layers by lower-case name: the first of names that differ only in case, as
 /// `Drawing::layer_mut` finds it.
-fn layer_index(d: &cadcraft_doc::Drawing) -> std::collections::HashMap<String, usize> {
+fn layer_index(d: &add_cad_doc::Drawing) -> std::collections::HashMap<String, usize> {
     let mut index = std::collections::HashMap::with_capacity(d.layers.len());
     for (i, l) in d.layers.iter().enumerate() {
         index.entry(l.name.to_ascii_lowercase()).or_insert(i);
@@ -572,10 +572,10 @@ mod tests {
     /// Restoring many saved layers, most of them missing, takes one pass and matches without case.
     #[test]
     fn restore_layers_matches_by_name_in_linear_time() {
-        let mut d = cadcraft_doc::Drawing::new_imperial();
-        d.layers = (0..20_000).map(|i| cadcraft_doc::Layer::new(&format!("L{i}"))).collect();
-        let mut saved: Vec<cadcraft_doc::Layer> = (0..20_000).map(|i| cadcraft_doc::Layer::new(&format!("missing{i}"))).collect();
-        let mut back = cadcraft_doc::Layer::new("l7");
+        let mut d = add_cad_doc::Drawing::new_imperial();
+        d.layers = (0..20_000).map(|i| add_cad_doc::Layer::new(&format!("L{i}"))).collect();
+        let mut saved: Vec<add_cad_doc::Layer> = (0..20_000).map(|i| add_cad_doc::Layer::new(&format!("missing{i}"))).collect();
+        let mut back = add_cad_doc::Layer::new("l7");
         back.frozen = true;
         saved.push(back);
         let started = std::time::Instant::now();
@@ -596,7 +596,7 @@ mod tests {
         s.execute("layerstate.restore", &json!({ "name": "base" })).unwrap();
         let a = s.doc().unwrap().layer("A").unwrap().clone();
         assert!(a.on);
-        assert_eq!(a.color, cadcraft_color::Color::Index(1));
+        assert_eq!(a.color, add_cad_color::Color::Index(1));
         s.execute("layerstate.rename", &json!({ "from": "base", "to": "start" })).unwrap();
         assert!(s.execute("layerstate.delete", &json!({ "name": "base" })).is_err());
         s.execute("layerstate.delete", &json!({ "name": "start" })).unwrap();
@@ -613,8 +613,8 @@ mod tests {
     /// thawed; a current layer that is empty or gone leaves the current layer as it is.
     #[test]
     fn layer_state_restore_follows_the_mask_and_current_layer() {
-        use cadcraft_color::Color;
-        use cadcraft_doc::LayerState;
+        use add_cad_color::Color;
+        use add_cad_doc::LayerState;
         let mut s = Session::new();
         s.execute("layer.new", &json!({ "name": "A", "color": 1, "current": true })).unwrap();
         s.execute("layer.new", &json!({ "name": "B" })).unwrap();
@@ -713,7 +713,7 @@ mod tests {
     /// leaves the other five as they are.
     #[test]
     fn layer_state_restores_each_property_under_its_own_bit_only() {
-        use cadcraft_doc::{Drawing, LayerState as S, Lineweight};
+        use add_cad_doc::{Drawing, LayerState as S, Lineweight};
         let mut s = Session::new();
         s.execute("layer.new", &json!({ "name": "A" })).unwrap();
         s.execute("layerstate.save", &json!({ "name": "all" })).unwrap();
@@ -783,7 +783,7 @@ mod tests {
     /// A session with layers A, B and C and a proxy on layer 0 whose graphics draw a line on B
     /// (#3094).
     fn proxy_on_b() -> Session {
-        use cadcraft_doc::{Common, Entity, EntityKind, Handle, Line, Space, Unknown};
+        use add_cad_doc::{Common, Entity, EntityKind, Handle, Line, Space, Unknown};
         let mut s = Session::new();
         for name in ["A", "B", "C"] {
             s.execute("layer.new", &json!({ "name": name })).unwrap();
@@ -791,7 +791,7 @@ mod tests {
         let line = Entity {
             handle: Handle(0),
             common: Common { layer: "B".into(), ..Common::default() },
-            kind: EntityKind::Line(Line { a: cadcraft_doc::geom::Vec3::ZERO, b: cadcraft_doc::geom::Vec3::new(1.0, 0.0, 0.0) }),
+            kind: EntityKind::Line(Line { a: add_cad_doc::geom::Vec3::ZERO, b: add_cad_doc::geom::Vec3::new(1.0, 0.0, 0.0) }),
         };
         let proxy = EntityKind::Unknown(Unknown { dxf_type: "ACAD_PROXY_ENTITY".into(), tags: Vec::new(), graphics: vec![line] });
         s.doc_mut().unwrap().add(&Space::Model, Common::default(), proxy).unwrap();
@@ -804,7 +804,7 @@ mod tests {
             .model
             .iter()
             .find_map(|e| match &e.kind {
-                cadcraft_doc::EntityKind::Unknown(u) => u.graphics.first().map(|g| g.common.layer.clone()),
+                add_cad_doc::EntityKind::Unknown(u) => u.graphics.first().map(|g| g.common.layer.clone()),
                 _ => None,
             })
             .unwrap()

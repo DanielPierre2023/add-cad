@@ -1,41 +1,41 @@
-# CADCraft and AI agents (MCP)
+# ADD CAD and AI agents (MCP)
 
-CADCraft speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio.
+ADD CAD speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio.
 
 ## Start it
 
 ```sh
 # Headless: an in-process drawing session, no window.
-cadcraft-cli mcp
+add-cad-cli mcp
 
 # Bridged to the running app (watch the agent draw):
-cadcraft --control 7979 &
-cadcraft-cli mcp --connect 127.0.0.1:7979
+add-cad --control 7979 &
+add-cad-cli mcp --connect 127.0.0.1:7979
 ```
 
 An MCP client usually starts its servers when it starts, often before the app is open. With
 `--lazy` the bridge starts anyway and reaches the app at the first tool call; until the app answers,
-each call fails with a message saying how to open it. `--launch` also opens CADCraft (macOS) with
+each call fails with a message saying how to open it. `--launch` also opens ADD CAD (macOS) with
 that control port at a call that finds nothing, and waits for it:
 
 ```json
-{ "mcpServers": { "cadcraft": { "command": "cadcraft-cli", "args": ["mcp", "--connect", "127.0.0.1:7979", "--launch"] } } }
+{ "mcpServers": { "add-cad": { "command": "add-cad-cli", "args": ["mcp", "--connect", "127.0.0.1:7979", "--launch"] } } }
 ```
 
-`--connect` needs the app's `HOST:PORT`. Without one (or with an unknown argument) `cadcraft-cli mcp`
+`--connect` needs the app's `HOST:PORT`. Without one (or with an unknown argument) `add-cad-cli mcp`
 exits with an error instead of falling back to a headless session, so a client meant for the app
 never edits a separate drawing by mistake. If the app can't be reached, startup fails too.
 
 Example client configuration (Claude Code / Claude Desktop):
 
 ```json
-{ "mcpServers": { "cadcraft": { "command": "cadcraft-cli", "args": ["mcp"] } } }
+{ "mcpServers": { "add-cad": { "command": "add-cad-cli", "args": ["mcp"] } } }
 ```
 
 ## Confining file access
 
 ```sh
-cadcraft-cli mcp --automation-read-root /work/project --automation-write-root /work/project/out
+add-cad-cli mcp --automation-read-root /work/project --automation-write-root /work/project/out
 ```
 
 The two flags (PhotoCraft, VectorCraft and the other Craft apps take the same ones, so one client
@@ -90,7 +90,7 @@ configuration works across the suite) keep the agent to the folders you give it:
   checked against the roots first, whatever its name: a font that is a link leading out of the
   roots is skipped, and the rest of the folder is still used.
 - The server itself still reads the system's fonts, from the system font folders and
-  `CADCRAFT_SHXPATH`. Their paths come from the server's setup, never from the agent, but a font file
+  `ADD_CAD_SHXPATH`. Their paths come from the server's setup, never from the agent, but a font file
   named by a drawing can decide which of them is read.
 - The roots must be existing folders; a missing one stops the server with an error. Each flag is
   given once (`--flag <dir>` or `--flag=<dir>`).
@@ -123,7 +123,7 @@ sandbox as well if other programs can change these folders.
 | `new_drawing {metric?}`, `open {path}`, `save {path?}`, `cancel` | Files and Escape. `save` to a `.svg`, `.png` or `.pdf` path exports: the drawing keeps its name and unsaved changes. |
 | `screenshot`, `ui_inspect`, `ui_click {x, y}` | Only when connected to the app. |
 
-Resources: `cadcraft://drawing` (inspect JSON) and `cadcraft://commands` (catalog).
+Resources: `add-cad://drawing` (inspect JSON) and `add-cad://commands` (catalog).
 
 Arguments are checked against each tool's input schema. An unknown tool, `arguments` that aren't an
 object, a missing required argument or one of the wrong type is a JSON-RPC error `-32602` (invalid

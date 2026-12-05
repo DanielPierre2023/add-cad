@@ -7,7 +7,7 @@ installed policy [`.github/nightly-signing-policy.json`](../.github/nightly-sign
 v3 policy. Its `producer_workflow_id` is `nightly.yml`'s registration on `main`, read with:
 
 ```bash
-gh api repos/storytold/cadcraft/actions/workflows/nightly.yml --jq .id
+gh api repos/DanielPierre2023/add-cad/actions/workflows/nightly.yml --jq .id
 ```
 
 The callers pass no platform secrets. The unsigned reusable caller's maximum OIDC/attestation
@@ -71,14 +71,14 @@ Read on 2026-11-24, with `producer_workflow_id` filled on 2026-11-25; re-read an
 
 | Field | Value | Source |
 |---|---|---|
-| `repository_id` | `1408289866` | `gh api repos/storytold/cadcraft --jq .id` |
-| `producer_workflow_id` | `429719786` | `gh api repos/storytold/cadcraft/actions/workflows/nightly.yml --jq .id` on `main` |
+| `repository_id` | `1408289866` | `gh api repos/DanielPierre2023/add-cad --jq .id` |
+| `producer_workflow_id` | `429719786` | `gh api repos/DanielPierre2023/add-cad/actions/workflows/nightly.yml --jq .id` on `main` |
 | `producer_tooling_revision`, `signer_tooling_revision`, `producer_workflow_ref` | `be00e5cc…` (the exact-analysis admission, #371 after #370 and #369, following #364 on #363) | The callers' pin |
 | `manual_actors` / `automatic_signer_actors` | the five release managers / `[]` | release-managers team (id 19837241) members who can push; equals the producer caller's `manual-actors` |
 | `max_age_seconds`, `max_artifact_bytes` | `86400`, `2147483648` | Go-live checklist |
 | `platforms` | three rows | StoryTold / Learning Machines stable signing identities (`windows-x86_64`, `linux-x86_64`, `macos-aarch64`) |
 | `candidate_policy.required_workflows` | CI (`ci.yml`, workflow `380135820`), `gate / gate (ubuntu-24.04)` | Workflow list API and recent main push runs |
-| `candidate_policy.sonar` | `storytold` / `storytold_cadcraft`, app `12526` | `sonar-project.properties`; the SonarCloud check on main commits |
+| `candidate_policy.sonar` | `storytold` / `storytold_add_cad`, app `12526` | `sonar-project.properties`; the SonarCloud check on main commits |
 | Sonar `issue_types` / `debt` | `VULNERABILITY`; `[]` | Refresh before advancing `nightly-signer` if any unresolved main vulnerabilities exist |
 
 The candidate check refuses whenever main's unresolved vulnerability set differs from `debt`, whether
@@ -88,11 +88,11 @@ those values in the same reviewed main change that `nightly-signer` is then adva
 ## Ownership and interface
 
 - `.github/workflows/nightly.yml`: default-main registration of the unsigned producer, named
-  `CADCraft unsigned nightly`, enabled for manual dispatch by `manual-actors`; no signing secrets
+  `ADD CAD unsigned nightly`, enabled for manual dispatch by `manual-actors`; no signing secrets
   may be passed or inherited.
 - `.github/workflows/nightly-sign.yml`: top-level signer registration, enabled for manual dispatch on
   `nightly-signer`, which carries a reviewed main commit. It rejects wrong repository/event/actual branch,
-  including same-name tags. Its constant whole-run concurrency (`cadcraft-nightly-release`) is distinct from stable,
+  including same-name tags. Its constant whole-run concurrency (`add-cad-nightly-release`) is distinct from stable,
   cancellation is off and `queue: max` must be hosted-qualified. The caller itself passes no
   credentials; only the shared callee's sign jobs bind the `release` environment.
 - Shared reusable entrypoints are `nightly-unsigned.yml` and `nightly-release.yml` in
@@ -107,7 +107,7 @@ those values in the same reviewed main change that `nightly-signer` is then adva
 - Both callers keep their exact context guards (every `if:` form and continuation line is read).
 - No nightly schedule is registered.
 - No cache actions, cache setup options, `environment:`, or `secrets` appear in the callers.
-- Signer root serialization (`cadcraft-nightly-release`, `cancel-in-progress: false`) stays literal.
+- Signer root serialization (`add-cad-nightly-release`, `cancel-in-progress: false`) stays literal.
 - The signer runs on `nightly-signer`: its guard, the policy's `release_branch` and the caller's
   `app-name` agree, and the trust-closure scan finds no other route to an environment.
 - Manual actors are exactly the five release managers in both `nightly.yml` and `.github/nightly-signing-policy.json`.

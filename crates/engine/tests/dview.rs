@@ -3,9 +3,9 @@
 //! Model tab and inside an active layout viewport (whose twist is an undoable edit of the
 //! viewport), and not on a layout sheet.
 
-use cadcraft_doc::{EntityKind, Handle, Viewport};
-use cadcraft_engine::geom::Vec2;
-use cadcraft_engine::{Input, Session, View};
+use add_cad_doc::{EntityKind, Handle, Viewport};
+use add_cad_engine::geom::Vec2;
+use add_cad_engine::{Input, Session, View};
 use serde_json::json;
 
 const SELECT: &str = "Select objects or <use DVIEWBLOCK>:";
@@ -314,8 +314,8 @@ fn a_viewport_twist_survives_a_dxf_round_trip() {
     let (mut s, h) = layout_session();
     s.execute("mspace", &json!({ "handle": h.hex() })).unwrap();
     s.execute("dview", &json!({ "twist": 30 })).unwrap();
-    let dxf = cadcraft_io::write_dxf(s.doc().unwrap());
-    let back = cadcraft_io::read_dxf(dxf.as_bytes()).unwrap();
+    let dxf = add_cad_io::write_dxf(s.doc().unwrap());
+    let back = add_cad_io::read_dxf(dxf.as_bytes()).unwrap();
     let twists: Vec<f64> = back
         .layouts
         .iter()

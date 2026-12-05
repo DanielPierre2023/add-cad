@@ -62,20 +62,20 @@ fn shown_transparency(b: &mut Builder, ctx: &Ctx, e: &Entity, layer_transparency
 fn entity_parts(b: &mut Builder, ctx: &Ctx, e: &Entity) {
     // A top-level annotative object draws at the view's annotation scale: a viewport's scale for
     // model space seen through it, else the drawing's (CANNOSCALE in model space, 1:1 on paper).
-    if ctx.depth == 0 && cadcraft_doc::is_annotative(e) {
+    if ctx.depth == 0 && add_cad_doc::is_annotative(e) {
         let mode = if ctx.top == VIEWPORT_CONTENT {
-            cadcraft_doc::anno_draw(e, 1.0 / ctx.xf.scale_factor().max(1e-12), ctx.d.anno_all_visible())
+            add_cad_doc::anno_draw(e, 1.0 / ctx.xf.scale_factor().max(1e-12), ctx.d.anno_all_visible())
         } else {
             ctx.d.anno_draw(e)
         };
         match mode {
-            cadcraft_doc::AnnoDraw::Hidden => return,
-            cadcraft_doc::AnnoDraw::Scaled(f) => {
-                let mut scaled = cadcraft_doc::anno_scaled(e, f);
+            add_cad_doc::AnnoDraw::Hidden => return,
+            add_cad_doc::AnnoDraw::Scaled(f) => {
+                let mut scaled = add_cad_doc::anno_scaled(e, f);
                 scaled.common.anno_scales.clear();
                 return entity_parts(b, ctx, &scaled);
             }
-            cadcraft_doc::AnnoDraw::Plain => {}
+            add_cad_doc::AnnoDraw::Plain => {}
         }
     }
     let (rgb, lw, lt, ltscale, visible, layer_transparency, fade) = resolve(ctx, e, b.plotting);
@@ -119,7 +119,7 @@ fn entity_parts(b: &mut Builder, ctx: &Ctx, e: &Entity) {
     // A polyline's centre line: with PLINEGEN the pattern runs along the whole of it (stretched
     // around a closed one from its second vertex, as AutoCAD lays it); otherwise it restarts at
     // every vertex.
-    let centre_line = |b: &mut Builder, p: &cadcraft_doc::LwPolyline| {
+    let centre_line = |b: &mut Builder, p: &add_cad_doc::LwPolyline| {
         let pl = Polyline { vertices: p.vertices.clone(), closed: p.closed };
         if p.plinegen && p.closed {
             stroke_as(b, &pl.tessellate(tol), Layout::Closed { anchor: wide::second_vertex_at(p, tol) });
@@ -140,7 +140,7 @@ fn entity_parts(b: &mut Builder, ctx: &Ctx, e: &Entity) {
             }
             let upright;
             let t = if e.common.matches_layout_orientation() && t.rotation != 0.0 {
-                upright = cadcraft_doc::Text { rotation: 0.0, ..t.clone() };
+                upright = add_cad_doc::Text { rotation: 0.0, ..t.clone() };
                 &upright
             } else {
                 t
@@ -157,7 +157,7 @@ fn entity_parts(b: &mut Builder, ctx: &Ctx, e: &Entity) {
                 return;
             }
             if e.common.matches_layout_orientation() && t.rotation != 0.0 {
-                mtext(b, ctx, &cadcraft_doc::MText { rotation: 0.0, ..t.clone() }, rgb, lw);
+                mtext(b, ctx, &add_cad_doc::MText { rotation: 0.0, ..t.clone() }, rgb, lw);
             } else {
                 mtext(b, ctx, t, rgb, lw);
             }
@@ -285,7 +285,7 @@ fn entity_parts(b: &mut Builder, ctx: &Ctx, e: &Entity) {
 }
 
 /// `own`: the leader's transparency without its locked-layer fade, for its block content.
-fn draw_mleader(b: &mut Builder, ctx: &Ctx, e: &Entity, m: &cadcraft_doc::MLeader, rgb: Ink, lw: f32, own: u8) {
+fn draw_mleader(b: &mut Builder, ctx: &Ctx, e: &Entity, m: &add_cad_doc::MLeader, rgb: Ink, lw: f32, own: u8) {
     // Straight or spline leader lines; block content draws like a block reference.
     for pts in m.leader_paths() {
         b.polyline(ctx, rgb, lw, &pts);
@@ -312,15 +312,15 @@ fn draw_mleader(b: &mut Builder, ctx: &Ctx, e: &Entity, m: &cadcraft_doc::MLeade
 /// A record kept as read that draws something: a proxy its proxy graphics, and an OLE object its
 /// frame, from its two corner points (its content is not drawn). `own`: the proxy's transparency
 /// without its locked-layer fade, for its graphics.
-fn draw_unknown(b: &mut Builder, ctx: &Ctx, e: &Entity, u: &cadcraft_doc::Unknown, rgb: Ink, lw: f32, own: u8) {
+fn draw_unknown(b: &mut Builder, ctx: &Ctx, e: &Entity, u: &add_cad_doc::Unknown, rgb: Ink, lw: f32, own: u8) {
     if !u.graphics.is_empty() {
         proxy(b, ctx, e, u, own);
-    } else if let Some(q) = cadcraft_doc::ole_frame(&u.tags) {
+    } else if let Some(q) = add_cad_doc::ole_frame(&u.tags) {
         b.polyline(ctx, rgb, lw, &q);
     }
 }
 
-fn draw_image(b: &mut Builder, ctx: &Ctx, i: &cadcraft_doc::Image, rgb: Ink, lw: f32) {
+fn draw_image(b: &mut Builder, ctx: &Ctx, i: &add_cad_doc::Image, rgb: Ink, lw: f32) {
     let o = i.insert.xy();
     let u = i.u.xy() * i.size.x;
     let v = i.v.xy() * i.size.y;
@@ -337,7 +337,7 @@ fn draw_image(b: &mut Builder, ctx: &Ctx, i: &cadcraft_doc::Image, rgb: Ink, lw:
     }
 }
 
-fn draw_wipeout(b: &mut Builder, ctx: &Ctx, w: &cadcraft_doc::Wipeout, rgb: Ink, lw: f32) {
+fn draw_wipeout(b: &mut Builder, ctx: &Ctx, w: &add_cad_doc::Wipeout, rgb: Ink, lw: f32) {
     // Hide what was drawn before it (draw order), then the frame per WIPEOUTFRAME:
     // 0 = none, 1 = shown and plotted, 2 = shown but not plotted.
     if b.opts.fill {
@@ -363,9 +363,9 @@ fn draw_dimension(
     b: &mut Builder,
     ctx: &Ctx,
     e: &Entity,
-    dm: &cadcraft_doc::Dimension,
+    dm: &add_cad_doc::Dimension,
     lw: f32,
-    stroke: (Option<&cadcraft_doc::Linetype>, f64),
+    stroke: (Option<&add_cad_doc::Linetype>, f64),
     own: u8,
 ) {
     let (lt, ltscale) = stroke;
@@ -373,7 +373,7 @@ fn draw_dimension(
     // they lie on a loop of references, dimensions and multileaders) is drawn from its definition
     // points, as one whose block is missing is (see `loops`, #1923).
     if let Some(blk) = dm.block.as_ref().and_then(|n| ctx.d.block(n))
-        && ctx.depth < cadcraft_doc::MAX_BLOCK_DEPTH
+        && ctx.depth < add_cad_doc::MAX_BLOCK_DEPTH
         && !ctx.block.is_some_and(|outer| b.leads_back(ctx.d, outer, blk))
     {
         // DXF group 12: a moved dimension keeps its `*D` block where it was and the offset in
@@ -424,7 +424,7 @@ fn draw_dimension(
 }
 
 /// Draw a polyline with a linetype (None: continuous).
-pub(crate) fn stroke_with(b: &mut Builder, ctx: &Ctx, rgb: Ink, lw: f32, lt: Option<&cadcraft_doc::Linetype>, ltscale: f64, pts: &[Vec2]) {
+pub(crate) fn stroke_with(b: &mut Builder, ctx: &Ctx, rgb: Ink, lw: f32, lt: Option<&add_cad_doc::Linetype>, ltscale: f64, pts: &[Vec2]) {
     match lt.filter(|_| b.opts.linetypes) {
         Some(lt) => {
             let min = b.opts.min_dash / ctx.xf.scale_factor().max(1e-12);
@@ -439,13 +439,13 @@ pub(crate) fn stroke_with(b: &mut Builder, ctx: &Ctx, rgb: Ink, lw: f32, lt: Opt
     }
 }
 
-fn table(b: &mut Builder, ctx: &Ctx, t: &cadcraft_doc::Table, rgb: Ink, lw: f32) {
+fn table(b: &mut Builder, ctx: &Ctx, t: &add_cad_doc::Table, rgb: Ink, lw: f32) {
     table::draw(b, ctx, t, rgb, lw);
 }
 
 /// The overall scale of a leader drawn with dimension style `st`: its DIMSCALE, else the
 /// drawing's.
-fn leader_scale(d: &Drawing, st: Option<&cadcraft_doc::DimStyle>) -> f64 {
+fn leader_scale(d: &Drawing, st: Option<&add_cad_doc::DimStyle>) -> f64 {
     let dimscale = d.header.f64("DIMSCALE", 1.0);
-    st.map(|s| s.effective_scale(dimscale)).unwrap_or_else(|| cadcraft_doc::DimStyle::default().effective_scale(dimscale))
+    st.map(|s| s.effective_scale(dimscale)).unwrap_or_else(|| add_cad_doc::DimStyle::default().effective_scale(dimscale))
 }

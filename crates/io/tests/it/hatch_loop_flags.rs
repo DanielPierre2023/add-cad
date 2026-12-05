@@ -1,5 +1,5 @@
-use cadcraft_doc::{Drawing, EntityKind, HatchLoop, Region};
-use cadcraft_io::{read_dxf, write_dxf};
+use add_cad_doc::{Drawing, EntityKind, HatchLoop, Region};
+use add_cad_io::{read_dxf, write_dxf};
 
 fn boundary(points: &[(f64, f64)], flags: i64) -> String {
     let mut text = format!("92\n{flags}\n");
@@ -112,15 +112,15 @@ fn undocumented_boundary_bits_are_not_written_back() {
 #[test]
 #[cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))]
 fn boundary_flags_survive_dwg_open_and_both_save_formats() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     for flags in [[7, 22, 7, 6], [7, 22, 6, 20]] {
         let drawing = read_dxf(logo(flags).as_bytes()).unwrap();
-        let bytes = cadcraft_io::write(&drawing, "logo.dwg").unwrap();
-        let back = cadcraft_io::read(&bytes, "logo.dwg").unwrap();
+        let bytes = add_cad_io::write(&drawing, "logo.dwg").unwrap();
+        let back = add_cad_io::read(&bytes, "logo.dwg").unwrap();
         let expected = flags.map(|flag| flag | 2);
         assert_eq!(flags_written(&back), expected);
-        let again = cadcraft_io::write(&back, "logo.dwg").unwrap();
-        assert_eq!(flags_written(&cadcraft_io::read(&again, "logo.dwg").unwrap()), expected);
+        let again = add_cad_io::write(&back, "logo.dwg").unwrap();
+        assert_eq!(flags_written(&add_cad_io::read(&again, "logo.dwg").unwrap()), expected);
     }
 }
 

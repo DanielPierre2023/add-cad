@@ -4,9 +4,9 @@
 //! Annotative STYLE xdata is covered separately by the round-trip tests, not this native-bit test.
 //! References: Autodesk DXF Reference, LAYER and STYLE symbol table entries.
 
-use cadcraft_color::Color;
-use cadcraft_doc::{Drawing, Layer, TextStyle};
-use cadcraft_io::{SaveOptions, Version, read, write_with};
+use add_cad_color::Color;
+use add_cad_doc::{Drawing, Layer, TextStyle};
+use add_cad_io::{SaveOptions, Version, read, write_with};
 use craft_dxf::{Tag, Value, records, sections};
 
 fn layers() -> Vec<(Layer, i64)> {

@@ -1,10 +1,10 @@
-# CADCraft roadmap
+# ADD CAD roadmap
 
 **Stage: pre-alpha** · next: alpha, when the six rows of the [alpha gate](docs/roadmap.md#alpha-gate) pass (five fail today; the gate was revised on 2026-11-19 and its hours are not re-estimated yet)
 
 > **Last reviewed:** 2026-11-19 · **Last updated:** 2026-11-25 · **Change:** minor (Upcoming updated for what merged from 2026-11-21 to 2026-11-25; previously minor: Upcoming updated for what merged on 2026-11-19 and 2026-11-20; previously major: alpha gate revised from user reports: six rows, Windows first; Upcoming re-ranked into three priority tiers; previously minor: re-audit against main 41d9b5e95) · **Target:** Autodesk AutoCAD 2027
 
-CADCraft targets full parity with AutoCAD (2D drafting first, then annotation, layouts and
+ADD CAD targets full parity with AutoCAD (2D drafting first, then annotation, layouts and
 plotting, DWG, parametrics and 3D), plus what AutoCAD doesn't have: agent control over MCP, a
 scriptable CLI, a web build, Linux and FreeBSD builds, and a free licence.
 
@@ -84,7 +84,7 @@ Hours are Opus 5.5 agent wall-clock hours, calibrated on this repo's own build: 
 
 ## Languages
 
-AutoCAD 2027 for Mac ships 8 interface languages; CADCraft ships English plus eighteen catalogs
+AutoCAD 2027 for Mac ships 8 interface languages; ADD CAD ships English plus eighteen catalogs
 (Ukrainian, Brazilian Portuguese, German, Spanish, Czech, Russian, French, Simplified Chinese, Italian, Korean, Swedish, Arabic, Greek, Hungarian, Turkish, Bosnian, Georgian and Vietnamese). Detail: [localization-parity.md](docs/localization-parity.md).
 
 | Language | Status | UI translated |
@@ -120,7 +120,7 @@ and the beta checklist are in [docs/roadmap.md](docs/roadmap.md).
   (#2174), startup on older graphics hardware (#1724, #1631, #3222).
 
 **2. Parity with AutoCAD: the alpha gate rows, then the beta checklist (apart from its items named under tier 3).**
-- It starts on common hardware: an automatic fallback renderer (`CADCRAFT_STENCIL=0` is the manual
+- It starts on common hardware: an automatic fallback renderer (`ADD_CAD_STENCIL=0` is the manual
   switch since #3336).
 - It opens the DWG and DXF files people already have: large files (#3102, #2633, #1088), layouts and
   paper units (#1672, #2836), and a corpus of real files run in CI.
