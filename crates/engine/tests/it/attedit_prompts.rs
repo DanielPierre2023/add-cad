@@ -1,7 +1,7 @@
 //! ATTEDIT / -ATTEDIT typed at the command line, and attribute tags matched in any case.
 
-use cadcraft_doc::{EntityKind, Handle};
-use cadcraft_engine::Session;
+use add_cad_doc::{EntityKind, Handle};
+use add_cad_engine::Session;
 use serde_json::{Value, json};
 
 /// Block B: a line from 0,0 to 10,0 with attributes T (default "one") and U (default "u").
@@ -123,8 +123,8 @@ fn attribute_tags_match_in_any_case_and_unknown_tags_are_reported() {
 /// length to fit the text between).
 #[test]
 fn dash_attedit_position_keeps_an_aligned_attributes_baseline() {
-    use cadcraft_doc::HAlign;
-    use cadcraft_geom::Vec3;
+    use add_cad_doc::HAlign;
+    use add_cad_geom::Vec3;
     for halign in [HAlign::Aligned, HAlign::Fit] {
         let mut s = with_block();
         let h = handle(&insert(&mut s, 100.0, json!({"T": "abc"})));
@@ -144,13 +144,13 @@ fn dash_attedit_position_keeps_an_aligned_attributes_baseline() {
         assert!(s.running.is_none(), "{}", s.prompt_text());
         let EntityKind::Insert(ins) = &s.doc().unwrap().entity(h).unwrap().kind else { panic!("not an insert") };
         let t = &ins.attribs.iter().find(|a| a.tag == "T").unwrap().text;
-        assert!(t.insert.xy().near(cadcraft_geom::Vec2::new(10.0, 20.0), 1e-9), "{halign:?}: {:?}", t.insert);
-        assert!(t.align_pt.is_some_and(|p| p.xy().near(cadcraft_geom::Vec2::new(14.0, 20.0), 1e-9)), "{halign:?}: {:?}", t.align_pt);
+        assert!(t.insert.xy().near(add_cad_geom::Vec2::new(10.0, 20.0), 1e-9), "{halign:?}: {:?}", t.insert);
+        assert!(t.align_pt.is_some_and(|p| p.xy().near(add_cad_geom::Vec2::new(14.0, 20.0), 1e-9)), "{halign:?}: {:?}", t.align_pt);
     }
 }
 
 /// Change attribute T of reference `h` in place.
-fn set_t(s: &mut Session, h: Handle, f: impl Fn(&mut cadcraft_doc::Attrib)) {
+fn set_t(s: &mut Session, h: Handle, f: impl Fn(&mut add_cad_doc::Attrib)) {
     s.doc_mut()
         .unwrap()
         .modify_entity(h, |e| {
@@ -163,7 +163,7 @@ fn set_t(s: &mut Session, h: Handle, f: impl Fn(&mut cadcraft_doc::Attrib)) {
         .unwrap();
 }
 
-fn attrib_t(s: &Session, h: Handle) -> cadcraft_doc::Attrib {
+fn attrib_t(s: &Session, h: Handle) -> add_cad_doc::Attrib {
     let EntityKind::Insert(i) = &s.doc().unwrap().entity(h).unwrap().kind else { panic!("not an insert") };
     i.attribs.iter().find(|a| a.tag == "T").unwrap().clone()
 }
@@ -172,8 +172,8 @@ fn attrib_t(s: &Session, h: Handle) -> cadcraft_doc::Attrib {
 /// its insertion point, keeping its length.
 #[test]
 fn dash_attedit_angle_turns_an_aligned_attributes_baseline() {
-    use cadcraft_doc::HAlign;
-    use cadcraft_geom::{Vec2, Vec3};
+    use add_cad_doc::HAlign;
+    use add_cad_geom::{Vec2, Vec3};
     for halign in [HAlign::Aligned, HAlign::Fit] {
         let mut s = with_block();
         let h = handle(&insert(&mut s, 100.0, json!({"T": "abc"})));
@@ -195,8 +195,8 @@ fn dash_attedit_angle_turns_an_aligned_attributes_baseline() {
 /// alignment point of justified text.
 #[test]
 fn dash_attedit_picked_height_and_angle_start_at_the_justification_point() {
-    use cadcraft_doc::HAlign;
-    use cadcraft_geom::Vec3;
+    use add_cad_doc::HAlign;
+    use add_cad_geom::Vec3;
     let mut s = with_block();
     let h = handle(&insert(&mut s, 100.0, json!({"T": "abc"})));
     set_t(&mut s, h, |a| {
@@ -215,8 +215,8 @@ fn dash_attedit_picked_height_and_angle_start_at_the_justification_point() {
 /// change that text, and a picked angle starts at its insertion point.
 #[test]
 fn dash_attedit_edits_a_multiline_attributes_text() {
-    use cadcraft_doc::{MText, MultilineAttrib};
-    use cadcraft_geom::{Vec2, Vec3};
+    use add_cad_doc::{MText, MultilineAttrib};
+    use add_cad_geom::{Vec2, Vec3};
     let mut s = with_block();
     let h = handle(&insert(&mut s, 100.0, json!({"T": "abc"})));
     let mtext = MText {
@@ -248,8 +248,8 @@ fn dash_attedit_edits_a_multiline_attributes_text() {
 /// is what is drawn; a single-line attribute's are its text's.
 #[test]
 fn dash_attedit_defaults_of_a_multiline_attribute_come_from_its_multiline_text() {
-    use cadcraft_doc::{MText, MultilineAttrib};
-    use cadcraft_geom::Vec3;
+    use add_cad_doc::{MText, MultilineAttrib};
+    use add_cad_geom::Vec3;
     let mut s = with_block();
     let h = handle(&insert(&mut s, 100.0, json!({"T": "abc"})));
     let mtext = MText {

@@ -1,8 +1,8 @@
 //! MIRROR retains a hatch pattern's direction by default, while reflecting its boundary.
 
-use cadcraft_engine::Session;
-use cadcraft_engine::doc::{EntityKind, Handle, Hatch};
-use cadcraft_engine::geom::Vec2;
+use add_cad_engine::Session;
+use add_cad_engine::doc::{EntityKind, Handle, Hatch};
+use add_cad_engine::geom::Vec2;
 use serde_json::{Value, json};
 
 /// Create a rectangular hatch with an oblique pattern direction for reflection checks.
@@ -44,7 +44,7 @@ fn diagonal_mirror_keeps_pattern_direction_and_reflects_boundary() {
         assert!((a.p.y - b.p.x).abs() < 1e-12);
     }
     assert_eq!(hatch(&s, source), before, "retained source is unchanged");
-    let saved = cadcraft_io::read_dxf(cadcraft_io::write_dxf(s.doc().unwrap()).as_bytes()).unwrap();
+    let saved = add_cad_io::read_dxf(add_cad_io::write_dxf(s.doc().unwrap()).as_bytes()).unwrap();
     let EntityKind::Hatch(saved) = &saved.entity(mirrored).unwrap().kind else { panic!("hatch lost on save") };
     assert!((saved.angle - before.angle).abs() < 1e-12);
 }

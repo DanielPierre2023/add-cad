@@ -2,14 +2,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cadcraft_color::{Color, Rgb};
-use cadcraft_doc::{
+use add_cad_color::{Color, Rgb};
+use add_cad_doc::{
     Arc, AssocSnap, Attrib, AttribModes, AttribProps, Block, Circle, Common, DashElement, DimAssoc, DimKind, DimStyle, Dimension, Drawing, Ellipse,
     Entity, EntityKind, Face3d, Gradient, Group, HAlign, HVal, Handle, Hatch, HatchLoop, Helix, HelixConstrain, Insert, Layer, Layout, Leader, Line,
     Linetype, Lineweight, LwPolyline, MAX_FRAME_CHARS, MLeaderStyle, MText, MultilineAttrib, NamedView, PageSetup, Point, Polyline3d, RawTag,
     RayLine, Solid, Table, TableCell, Text, TextStyle, Tolerance, Transparency, Ucs, Unknown, VAlign, Viewport, VportConfig, VportTile, Wipeout,
 };
-use cadcraft_geom::{PolyVertex, Spline, Vec2, Vec3};
+use add_cad_geom::{PolyVertex, Spline, Vec2, Vec3};
 use craft_dxf::{Tag, record_slices, section_slices};
 
 use crate::{IoError, Result};
@@ -59,12 +59,12 @@ struct Rx {
     /// Plot style name placeholder handle (upper case) → plot style name (`ACAD_PLOTSTYLENAME`).
     pstyles: HashMap<String, String>,
     /// Upper-case block name → associative array parameters from its BLOCK_RECORD.
-    block_arrays: HashMap<String, cadcraft_doc::ArrayParams>,
+    block_arrays: HashMap<String, add_cad_doc::ArrayParams>,
     /// LAYER record handle (upper case) → layer name (VIEWPORT group 331/341 frozen layers).
     layers: HashMap<String, String>,
     /// Layer, linetype and text style names in the order of the file's tables, which proxy
     /// graphics refer to by index (the drawing's own tables are ordered differently).
-    proxy_tables: cadcraft_doc::ProxyTables,
+    proxy_tables: add_cad_doc::ProxyTables,
     /// UCS record handle (upper case) → UCS name (a layout's named UCS, group 345).
     ucss: HashMap<String, String>,
     /// Owner handle, paper flag and enclosing block (upper case) of each generated sheet viewport
@@ -107,7 +107,7 @@ fn keep_file_order<T>(items: &mut [T], name: impl Fn(&T) -> &str, order: &[Strin
 /// A reference, not a copy of the contents: nested dimensions, the block's draw order and the
 /// renderer's depth and size limits all apply as for any block reference.
 fn draw_kept_dimensions_from_their_blocks(d: &mut Drawing) {
-    let pictures = |store: &cadcraft_doc::EntityStore, d: &Drawing| -> Vec<(Handle, Entity)> {
+    let pictures = |store: &add_cad_doc::EntityStore, d: &Drawing| -> Vec<(Handle, Entity)> {
         store
             .iter()
             .filter_map(|e| match &e.kind {
@@ -132,7 +132,7 @@ fn draw_kept_dimensions_from_their_blocks(d: &mut Drawing) {
             })
             .collect()
     };
-    let apply = |store: &mut cadcraft_doc::EntityStore, found: Vec<(Handle, Entity)>| {
+    let apply = |store: &mut add_cad_doc::EntityStore, found: Vec<(Handle, Entity)>| {
         for (h, reference) in found {
             store.modify(h, |e| {
                 if let EntityKind::Unknown(u) = &mut e.kind {
@@ -203,7 +203,7 @@ fn read_budgeted(bytes: &[u8], mut table_cells_left: usize, curve_points: usize)
     // Every handle another program's file already uses is taken before anything gets a new one:
     // its $HANDSEED can be lower than its handles, and entities made while reading (the faces of
     // a polygon mesh) would otherwise get handles that records further on still have. A file
-    // CADCraft wrote names its own next handle, above which its rebuilt records are numbered
+    // ADD CAD wrote names its own next handle, above which its rebuilt records are numbered
     // (#495), so for it only the entity records are reserved. Handles in the reserved band are
     // reserved for allocation rather than followed (#913): a handle-less entity read before the
     // section that names one is placed would otherwise be given it and replace the record (#1276).
@@ -263,7 +263,7 @@ fn read_budgeted(bytes: &[u8], mut table_cells_left: usize, curve_points: usize)
         }
     }
     // Proxy graphics name layers and linetypes by their place in the file's tables, and saving
-    // writes them unchanged: the tables keep the file's order, with what CADCraft adds after it.
+    // writes them unchanged: the tables keep the file's order, with what ADD CAD adds after it.
     keep_file_order(&mut d.layers, |l| &l.name, &rx.proxy_tables.layers, &[]);
     // Saving turns the graphics' layer indices from this order into the written table's, so
     // removing or adding layers doesn't move them (#3094).
@@ -272,7 +272,7 @@ fn read_budgeted(bytes: &[u8], mut table_cells_left: usize, curve_points: usize)
     // A proxy text takes the first style on its font, so the styles keep the file's order too.
     let styles: Vec<String> = rx.proxy_tables.styles.iter().map(|(n, _)| n.clone()).collect();
     keep_file_order(&mut d.text_styles, |s| &s.name, &styles, &[]);
-    // A file CADCraft wrote names its own next handle (#495): its table records and objects
+    // A file ADD CAD wrote names its own next handle (#495): its table records and objects
     // are numbered above it and rebuilt on save, so following $HANDSEED would drift every save.
     let own_seed = objs.xrecord_text(crate::dxf_ext::HANDSEED_KEY).and_then(|t| Handle::parse_hex(t.trim()));
     let (paper_block_for, first_layout) = setup_layouts(&mut d, &mut layout_objs, &rx);
@@ -307,7 +307,7 @@ fn read_budgeted(bytes: &[u8], mut table_cells_left: usize, curve_points: usize)
         let n = rx.curves.cut;
         let which = if n == 1 { "hatch has" } else { "hatches have" };
         d.read_notes.push(format!(
-            "DXF: {n} {which} more boundary curve points than CADCraft reads from one file; past that, elliptic and spline edges were read coarsely."
+            "DXF: {n} {which} more boundary curve points than ADD CAD reads from one file; past that, elliptic and spline edges were read coarsely."
         ));
     }
     d.skipped_records = skipped;

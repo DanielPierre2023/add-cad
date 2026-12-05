@@ -1,9 +1,9 @@
-//! The live array parameters ([`cadcraft_engine::ArrayLive`]) of a running ARRAYRECT / ARRAYPOLAR:
+//! The live array parameters ([`add_cad_engine::ArrayLive`]) of a running ARRAYRECT / ARRAYPOLAR:
 //! read and written from the array window, and kept in step with the command line.
 
-use cadcraft_engine::doc::{EntityKind, Handle};
-use cadcraft_engine::geom::Vec2;
-use cadcraft_engine::{ArrayLive, ArrayLiveKind, Input, Session};
+use add_cad_engine::doc::{EntityKind, Handle};
+use add_cad_engine::geom::Vec2;
+use add_cad_engine::{ArrayLive, ArrayLiveKind, Input, Session};
 use serde_json::json;
 
 /// A session with one line selected pickfirst, so the array command goes straight to its Main

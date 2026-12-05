@@ -6,7 +6,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use cadcraft_doc::{Drawing, EntityKind, Handle, STANDARD_MLINE_STYLE};
+use add_cad_doc::{Drawing, EntityKind, Handle, STANDARD_MLINE_STYLE};
 use serde_json::{Map, Value, json};
 
 use super::super::qselect::wildcard;
@@ -27,7 +27,7 @@ pub(in crate::cmd) enum Kind {
     TextStyles,
     ZeroLength,
     EmptyText,
-    /// An object type CADCraft does not have: nothing to purge.
+    /// An object type ADD CAD does not have: nothing to purge.
     Absent,
     All,
 }
@@ -117,11 +117,11 @@ fn json_key(kind: Kind) -> &'static str {
 /// Most objects PURGE's scan reads, as the scan of used layers does.
 const MAX_SCAN: usize = 5_000_000;
 
-fn all_entities(d: &Drawing) -> impl Iterator<Item = &std::sync::Arc<cadcraft_doc::Entity>> {
+fn all_entities(d: &Drawing) -> impl Iterator<Item = &std::sync::Arc<add_cad_doc::Entity>> {
     d.model.iter().chain(d.layouts.iter().flat_map(|l| l.entities.iter())).chain(d.blocks.values().flat_map(|b| b.entities.iter()))
 }
 
-fn entities(d: &Drawing) -> impl Iterator<Item = &std::sync::Arc<cadcraft_doc::Entity>> {
+fn entities(d: &Drawing) -> impl Iterator<Item = &std::sync::Arc<add_cad_doc::Entity>> {
     all_entities(d).take(MAX_SCAN)
 }
 
@@ -132,7 +132,7 @@ pub(in crate::cmd) fn scan_reads_everything(d: &Drawing) -> bool {
 
 /// Whether a dimension override sets an arrowhead block.
 pub(in crate::cmd) fn is_arrow_override(key: &str) -> bool {
-    cadcraft_doc::DimStyle::field_name(key).is_some_and(|f| f.starts_with("arrowBlock") || f == "leaderArrowBlock")
+    add_cad_doc::DimStyle::field_name(key).is_some_and(|f| f.starts_with("arrowBlock") || f == "leaderArrowBlock")
 }
 
 /// The name a dimension override gives a style, linetype or arrowhead block. A number names one
@@ -146,7 +146,7 @@ pub(in crate::cmd) fn override_name(v: &Value) -> Option<String> {
 }
 
 /// The arrowhead block names a dimension's overrides set.
-pub(in crate::cmd) fn override_arrows(dm: &cadcraft_doc::Dimension) -> impl Iterator<Item = String> + '_ {
+pub(in crate::cmd) fn override_arrows(dm: &add_cad_doc::Dimension) -> impl Iterator<Item = String> + '_ {
     dm.overrides.iter().filter(|(k, _)| is_arrow_override(k)).filter_map(|(_, v)| override_name(v)).filter(|n| !n.is_empty())
 }
 
@@ -205,13 +205,13 @@ fn is(name: &str, list: &[&str]) -> bool {
 
 /// The linetypes an object names besides its own: its attributes' overrides, its dimension
 /// overrides, and the copy of its style a multiline keeps.
-fn linetypes_inside(e: &cadcraft_doc::Entity) -> Vec<String> {
+fn linetypes_inside(e: &add_cad_doc::Entity) -> Vec<String> {
     let mut out: Vec<String> = super::object_attribs(e).iter().filter_map(|a| a.props.linetype.clone()).collect();
     match &e.kind {
         EntityKind::Dimension(dm) => out.extend(
             dm.overrides
                 .iter()
-                .filter(|(k, _)| cadcraft_doc::DimStyle::field_name(k).is_some_and(|f| matches!(f, "dimLinetype" | "extLinetype1" | "extLinetype2")))
+                .filter(|(k, _)| add_cad_doc::DimStyle::field_name(k).is_some_and(|f| matches!(f, "dimLinetype" | "extLinetype1" | "extLinetype2")))
                 .filter_map(|(_, v)| override_name(v)),
         ),
         EntityKind::MLine(m) => out.extend(m.def.elements.iter().map(|e| e.linetype.clone())),

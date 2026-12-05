@@ -1,8 +1,8 @@
 //! BURST (Express Tools): explode block references as EXPLODE does, but their visible attributes
 //! become text with the values they show instead of the block's attribute definitions.
 
-use cadcraft_color::Color;
-use cadcraft_doc::{Common, Drawing, Entity, EntityKind, Handle, TagKey};
+use add_cad_color::Color;
+use add_cad_doc::{Common, Drawing, Entity, EntityKind, Handle, TagKey};
 use serde_json::{Value, json};
 
 use crate::cmd::machines::SelectRun;
@@ -43,7 +43,7 @@ fn burst_pieces(d: &Drawing, e: &Entity) -> Option<Vec<Entity>> {
 /// The properties an attribute is drawn with: its own, else those of its definition `def`; layer
 /// 0 is the reference's layer and ByBlock colour the reference's colour, as EXPLODE gives the
 /// block's objects.
-fn attrib_common(e: &Entity, def: Option<&Entity>, props: &cadcraft_doc::AttribProps) -> Common {
+fn attrib_common(e: &Entity, def: Option<&Entity>, props: &add_cad_doc::AttribProps) -> Common {
     // An attribute without a definition follows the reference.
     let base = def.map(|de| de.common.clone()).unwrap_or_else(|| Common { color: Color::ByBlock, ..Common::default() });
     let mut c = props.over(&base);

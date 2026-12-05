@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use cadcraft_color::{Color, Rgb};
-use cadcraft_doc::*;
-use cadcraft_geom::Vec3;
-use cadcraft_io::{read_dxf, write_dxf};
+use add_cad_color::{Color, Rgb};
+use add_cad_doc::*;
+use add_cad_geom::Vec3;
+use add_cad_io::{read_dxf, write_dxf};
 
 fn text(x: f64, value: &str) -> Text {
     Text {
@@ -149,9 +149,9 @@ fn many_attributes_are_written_without_comparing_every_pair_with_the_definitions
     };
     d.add(&Space::Model, Common::default(), EntityKind::MLeader(m)).expect("add");
     // A version with native multileaders: R2000 writes one as a leader and a block reference.
-    let opts = cadcraft_io::SaveOptions { version: Some(cadcraft_io::Version::R2007), binary: false };
+    let opts = add_cad_io::SaveOptions { version: Some(add_cad_io::Version::R2007), binary: false };
     let t = std::time::Instant::now();
-    let dxf = String::from_utf8(cadcraft_io::write_with(&d, "x.dxf", &opts).expect("write")).expect("text");
+    let dxf = String::from_utf8(add_cad_io::write_with(&d, "x.dxf", &opts).expect("write")).expect("text");
     assert!(t.elapsed() < std::time::Duration::from_secs(5), "{:?}", t.elapsed());
     assert!(dxf.contains("MULTILEADER") && dxf.contains("ATTRIB"));
 }

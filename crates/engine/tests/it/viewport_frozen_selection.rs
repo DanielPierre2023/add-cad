@@ -4,9 +4,9 @@
 //! already selected, its grips and the commands that start from the selection. In a viewport that
 //! does not freeze the layer, in paper space and on the Model tab everything is as before.
 
-use cadcraft_engine::Session;
-use cadcraft_engine::doc::{EntityKind, Handle, Space};
-use cadcraft_engine::geom::Vec2;
+use add_cad_engine::Session;
+use add_cad_engine::doc::{EntityKind, Handle, Space};
+use add_cad_engine::geom::Vec2;
 use serde_json::{Value, json};
 
 /// Draws a line from `a` to `b` on the current layer and returns its handle.
@@ -395,7 +395,7 @@ fn leader_copies_the_text_the_viewport_draws() {
 /// come without the frozen line, and Last is the last object the viewport draws.
 #[test]
 fn lisp_selects_what_the_viewport_draws() {
-    use cadcraft_engine::lisp::value::Value as Lisp;
+    use add_cad_engine::lisp::value::Value as Lisp;
     /// The objects of the selection set that `code` returns (none for nil), in handle order.
     fn set(s: &mut Session, code: &str) -> Vec<Handle> {
         match s.lisp_eval(code, false, true, Vec::new()).unwrap() {
@@ -407,7 +407,7 @@ fn lisp_selects_what_the_viewport_draws() {
     /// The object `entsel` returns for a pick at (5, 0).
     fn entsel(s: &mut Session) -> Handle {
         s.cmdline("(setq picked (car (entsel)))").unwrap();
-        s.input(cadcraft_engine::Input::Point(Vec2::new(5.0, 0.0))).unwrap();
+        s.input(add_cad_engine::Input::Point(Vec2::new(5.0, 0.0))).unwrap();
         match s.lisp_var("picked") {
             Lisp::Ename(h) => h,
             other => panic!("entsel returned {other:?}: {}", s.prompt_text()),
@@ -497,7 +497,7 @@ fn freezing_a_layer_in_the_viewport_removes_the_grips_of_a_selected_object() {
         s.cmdline("grip").unwrap();
         s.cmdline("0,0").unwrap();
         let none = s.log.iter().any(|l| l.contains("No grip of a selected object there"));
-        s.input(cadcraft_engine::Input::Cancel).unwrap();
+        s.input(add_cad_engine::Input::Cancel).unwrap();
         s.log.clear();
         !none
     };
@@ -591,7 +591,7 @@ fn a_command_leaves_out_a_selected_object_the_viewport_does_not_draw() {
     assert!(s.execute("erase.selection", &json!({})).is_err(), "Delete must find nothing selected");
     s.script("ERASE\n").unwrap();
     assert!(s.running.is_some() && s.prompt_text().contains("Select objects"), "ERASE must ask for objects: {}", s.prompt_text());
-    s.input(cadcraft_engine::Input::Cancel).unwrap();
+    s.input(add_cad_engine::Input::Cancel).unwrap();
     assert!(!edited(&s, hidden));
     // The line is still selected, and a viewport that draws it has it again.
     s.set_selection(vec![hidden]);
@@ -636,7 +636,7 @@ fn previous_and_last_leave_out_what_the_viewport_does_not_draw() {
 /// not the grip of a selected line the viewport does not draw.
 #[test]
 fn the_grip_edits_that_cover_the_selection_leave_out_what_the_viewport_does_not_draw() {
-    use cadcraft_engine::grips::GripMode;
+    use add_cad_engine::grips::GripMode;
     /// Drags grip `i` of the line `h` to (3, 4).
     type Edit = fn(&mut Session, Handle, usize);
     let edits: [(&str, Edit); 2] = [

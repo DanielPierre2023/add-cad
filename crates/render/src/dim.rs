@@ -7,9 +7,9 @@
 //! DIMAZIN, DIMARCSYM) with its background (DIMTFILL). DIMPOST wraps angles as well, as
 //! AutoCAD does (#1653).
 
-use cadcraft_doc::{DimKind, DimStyle, Dimension};
-use cadcraft_fonts::{MTextParams, TextFont};
-use cadcraft_geom::Vec2;
+use add_cad_doc::{DimKind, DimStyle, Dimension};
+use add_cad_fonts::{MTextParams, TextFont};
+use add_cad_geom::Vec2;
 
 use crate::units::{NumFormat, format_decimal, format_linear};
 
@@ -51,7 +51,7 @@ pub struct DimGeometry {
     /// Text glyph outlines (TrueType), grouped per glyph.
     pub text_glyphs: Vec<Vec<Vec<Vec2>>>,
     /// The font glyphs of `text_glyphs` (outline indices into it).
-    pub text_runs: Vec<cadcraft_fonts::TextGlyph>,
+    pub text_runs: Vec<add_cad_fonts::TextGlyph>,
     pub text_pos: Vec2,
     /// The measured value (DXF group 42): a length, or the angle in radians.
     pub measurement: f64,
@@ -209,7 +209,7 @@ fn ext_line(origin: Vec2, foot: Vec2, st: &DimStyle, k: f64) -> Option<Vec<Vec2>
 
 /// An angle reduced to the readable range (text never upside down).
 fn readable(a: f64) -> f64 {
-    let mut a = cadcraft_geom::norm_angle(a);
+    let mut a = add_cad_geom::norm_angle(a);
     if a > std::f64::consts::FRAC_PI_2 + 1e-9 && a <= 3.0 * std::f64::consts::FRAC_PI_2 + 1e-9 {
         a -= std::f64::consts::PI;
     }
@@ -270,7 +270,7 @@ impl<'a> DimConfig<'a> {
         if text.is_empty() {
             return (0.0, 0.0);
         }
-        let layout = cadcraft_fonts::layout_mtext_with(text, &self.text_params(Vec2::ZERO, 0.0));
+        let layout = add_cad_fonts::layout_mtext_with(text, &self.text_params(Vec2::ZERO, 0.0));
         (layout.bounds.width(), layout.bounds.height())
     }
 
@@ -378,12 +378,12 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             g.text_mark(vec![*a, *b]);
         }
     }
-    g.value = decode_value(&cadcraft_fonts::plain_mtext(&g.mtext));
+    g.value = decode_value(&add_cad_fonts::plain_mtext(&g.mtext));
     if !g.mtext.is_empty() {
-        let l = cadcraft_fonts::layout_mtext_with(&g.mtext, &params(text_mid, text_angle));
+        let l = add_cad_fonts::layout_mtext_with(&g.mtext, &params(text_mid, text_angle));
         for p in l.pieces {
             let base = g.text_glyphs.len();
-            g.text_runs.extend(p.shaped.text.into_iter().map(|t| cadcraft_fonts::TextGlyph { outline: t.outline + base, ..t }));
+            g.text_runs.extend(p.shaped.text.into_iter().map(|t| add_cad_fonts::TextGlyph { outline: t.outline + base, ..t }));
             g.text.extend(p.shaped.strokes);
             g.text_glyphs.extend(p.shaped.glyphs);
         }
@@ -397,7 +397,7 @@ mod linear;
 mod variants;
 /// `%%` codes in the plain value become their characters (`%%c` → ⌀, `%%p` → ±, `%%d` → °).
 fn decode_value(s: &str) -> String {
-    cadcraft_fonts::decode_controls(s).into_iter().map(|(c, _, _)| c).collect()
+    add_cad_fonts::decode_controls(s).into_iter().map(|(c, _, _)| c).collect()
 }
 
 #[cfg(test)]

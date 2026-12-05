@@ -1,8 +1,8 @@
 //! Literal MTEXT carets and their adjacent whitespace survive DXF and DWG saves (#2250).
 
-use cadcraft_doc::{Common, Drawing, EntityKind, Handle, MText, Space};
-use cadcraft_geom::Vec3;
-use cadcraft_io::{SaveOptions, Version, read, write_with};
+use add_cad_doc::{Common, Drawing, EntityKind, Handle, MText, Space};
+use add_cad_geom::Vec3;
+use add_cad_io::{SaveOptions, Version, read, write_with};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -77,7 +77,7 @@ fn dxf_mtext_caret_spaces_round_trip() -> TestResult {
 #[cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))]
 #[test]
 fn dwg_mtext_caret_spaces_round_trip() -> TestResult {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let (original, expected) = drawing()?;
     for version in Version::ALL {
         let mut d = original.clone();
@@ -107,9 +107,9 @@ fn dwg_mtext_caret_spaces_round_trip() -> TestResult {
 #[cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))]
 #[test]
 fn bridge_caret_space_is_escaped_once_in_each_direction() -> TestResult {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let (d, _) = drawing()?;
-    let dxf = cadcraft_io::write_dxf(&d);
+    let dxf = add_cad_io::write_dxf(&d);
     assert!(dxf.contains("  1\r\n^  C\r\n"), "literal caret plus authored space needs two wire spaces");
     let native = acadrust::DxfReader::from_reader(std::io::Cursor::new(dxf.into_bytes()))?.read()?;
     assert!(native.entities().any(|e| matches!(e, acadrust::EntityType::MText(t) if t.value == "^ C")));

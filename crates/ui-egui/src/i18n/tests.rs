@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::{CadApp, Services};
-use cadcraft_engine::Session;
+use add_cad_engine::Session;
 use serde_json::json;
 
 fn placeholders(text: &str) -> BTreeSet<&str> {
@@ -75,7 +75,7 @@ fn translation_gaps() {
 /// text, mtext and dimensions: group names, row labels and the labels of choices. Part of the
 /// report above.
 fn missing_property_labels(language: &str) -> Vec<String> {
-    use cadcraft_engine::properties::{Kind, describe};
+    use add_cad_engine::properties::{Kind, describe};
     let catalog = catalog(language).unwrap();
     let mut s = Session::new();
     for (cmd, p) in [
@@ -101,7 +101,7 @@ fn missing_property_labels(language: &str) -> Vec<String> {
     }
     labels.extend(["Yes", "No"].map(String::from));
     // The Dimension Style dialog edits every dimension variable, the style's own ones too.
-    for p in cadcraft_engine::properties::DIM_PROPS {
+    for p in add_cad_engine::properties::DIM_PROPS {
         labels.insert(p.label.to_string());
         labels.extend(p.kind.options().into_iter().map(|o| o.label));
     }
@@ -119,7 +119,7 @@ fn missing_commands_menus_tools_and_snap_labels(language: &str) -> Vec<String> {
     sources.extend(crate::menus::MENUS.iter().copied());
     // File ▸ Open Recent is built at run time, not from a command's menu path.
     sources.extend([crate::menus::OPEN_RECENT, crate::menus::CLEAR_RECENT]);
-    for c in cadcraft_engine::command_specs() {
+    for c in add_cad_engine::command_specs() {
         sources.insert(c.label);
         sources.extend(c.menu.iter().copied());
     }
@@ -133,7 +133,7 @@ fn missing_commands_menus_tools_and_snap_labels(language: &str) -> Vec<String> {
             sources.extend(large.iter().chain(*small).map(|(_, _, label)| *label));
         }
     }
-    sources.extend(cadcraft_engine::snap::mode::ALL.iter().map(|(_, name)| *name));
+    sources.extend(add_cad_engine::snap::mode::ALL.iter().map(|(_, name)| *name));
     sources.into_iter().filter(|s| !s.is_empty() && !catalog.contains_key(&("", *s))).map(str::to_string).collect()
 }
 
@@ -197,7 +197,7 @@ fn missing_marked_ui_literals(language: &str) -> BTreeSet<String> {
                     .unwrap();
                 let key: String = serde_json::from_str(&rest[..end]).unwrap();
                 // Coordinate axes, glyph buttons and product names are not translated.
-                if !["X", "Y", "B", "CADCraft"].contains(&key.as_str()) && !catalog.contains_key(&("", key.as_str())) {
+                if !["X", "Y", "B", "ADD CAD"].contains(&key.as_str()) && !catalog.contains_key(&("", key.as_str())) {
                     missing.insert(key);
                 }
             }
@@ -274,6 +274,7 @@ fn assert_additional_locale_aliases() {
         ("el", &["el", "el-GR", "el_GR.UTF-8", "EL-cy"]),
         ("ka", &["ka", "ka-GE", "ka_GE.UTF-8", "KA-ge", " ka-GE "]),
         ("ta", &["ta", "ta-IN", "ta_IN.UTF-8", "TA-in", " ta-LK ", "ta-SG", "ta_MY.UTF-8"]),
+        ("ro", &["ro", "ro-RO", "ro_RO.UTF-8", "RO-md", " ro-RO "]),
         ("zh", &["zh", "zh-CN"]),
     ] {
         for tag in tags {
@@ -531,7 +532,7 @@ fn dialogs_render_in_every_language_and_keep_their_source_ids() {
     for language in translated() {
         for (dialog, heading) in [
             ("dsettings", "Drafting Settings"),
-            ("about", "About CADCraft"),
+            ("about", "About ADD CAD"),
             ("commands", "Command Reference"),
             ("layers", "Layer Properties Manager"),
             ("qselect", "Quick Select"),
@@ -714,6 +715,15 @@ fn bosnian_counts_take_one_few_other() {
     assert_eq!(forms, [2, 0, 1, 1, 2, 2, 2, 2, 0, 1, 2, 2]);
     assert_eq!(Preference::parse("bs"), Some(Preference::Bosnian));
     assert_eq!(Preference::Bosnian.native_name(), "Bosanski");
+}
+
+/// Romanian counts: 1 `one`; 0, 2–19 and 101–119 `few`; 20–100 and the like `other`.
+#[test]
+fn romanian_counts_take_one_few_other() {
+    let forms: Vec<usize> = [0, 1, 2, 19, 20, 21, 100, 101, 102, 119, 120, 201].into_iter().map(plural_ro).collect();
+    assert_eq!(forms, [1, 0, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1]);
+    assert_eq!(Preference::parse("ro"), Some(Preference::Romanian));
+    assert_eq!(Preference::Romanian.native_name(), "Română");
 }
 
 /// Tamil counts take the English forms (one, other). Tamil shows only with a font that has its

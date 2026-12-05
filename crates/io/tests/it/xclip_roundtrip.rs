@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use cadcraft_doc::{Block, ClipBoundary, Common, Drawing, Entity, EntityKind, Handle, Insert, Line, Space};
-use cadcraft_geom::{Vec2, Vec3};
-use cadcraft_io::{SaveOptions, read, write_with};
+use add_cad_doc::{Block, ClipBoundary, Common, Drawing, Entity, EntityKind, Handle, Insert, Line, Space};
+use add_cad_geom::{Vec2, Vec3};
+use add_cad_io::{SaveOptions, read, write_with};
 use craft_dxf::Version;
 
 fn drawing() -> Drawing {
@@ -68,7 +68,7 @@ fn same(a: &[Option<ClipBoundary>], b: &[Option<ClipBoundary>]) {
 }
 
 fn save(d: &Drawing, name: &str, version: Version) -> Vec<u8> {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     write_with(d, name, &SaveOptions { version: Some(version), ..Default::default() }).unwrap()
 }
 
@@ -147,7 +147,7 @@ fn filter_matrices_are_the_inverse_reference_transform() {
             EntityKind::Insert(Insert { block: "P".into(), insert: Vec3::new(150.0, 0.0, 0.0), clip: Some(clip), ..Insert::default() }),
         )
         .unwrap();
-    // Read back without CADCraft taking the filter: look at the DXF groups.
+    // Read back without ADD CAD taking the filter: look at the DXF groups.
     let text = String::from_utf8(save(&d, "a.dxf", Version::R2018)).unwrap();
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let at = lines.windows(2).position(|w| w[0] == "0" && w[1] == "SPATIAL_FILTER").unwrap();

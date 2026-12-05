@@ -1,10 +1,10 @@
 //! Regions survive DXF save and reopen (#510). REGION's own data is ACIS, which no public
 //! specification covers, so a region is written as closed polylines (one per loop) that every
-//! DXF reader shows; `CADCRAFT` xdata on the first lets CADCraft read the region back whole.
+//! DXF reader shows; `CADCRAFT` xdata on the first lets ADD CAD read the region back whole.
 //! Foreign REGIONs stay unknown objects as before; hostile xdata doesn't panic.
 
-use cadcraft_doc::{Common, Drawing, EntityKind, HatchLoop, Region, Space};
-use cadcraft_geom::{PolyVertex, Vec2};
+use add_cad_doc::{Common, Drawing, EntityKind, HatchLoop, Region, Space};
+use add_cad_geom::{PolyVertex, Vec2};
 use craft_dxf::{records, sections};
 
 fn regions(d: &Drawing) -> Vec<Region> {
@@ -38,7 +38,7 @@ fn region_with_islands_survives_save_and_reopen() {
         .add(
             &Space::Model,
             Common::default(),
-            EntityKind::LwPolyline(cadcraft_doc::LwPolyline {
+            EntityKind::LwPolyline(add_cad_doc::LwPolyline {
                 vertices: square(50.0, 0.0, 1.0, true).vertices,
                 closed: true,
                 const_width: 0.0,
@@ -48,8 +48,8 @@ fn region_with_islands_survives_save_and_reopen() {
         )
         .unwrap();
 
-    let saved = cadcraft_io::write_dxf(&d);
-    let back = cadcraft_io::read_dxf(saved.as_bytes()).unwrap();
+    let saved = add_cad_io::write_dxf(&d);
+    let back = add_cad_io::read_dxf(saved.as_bytes()).unwrap();
     assert_eq!(regions(&back), vec![r.clone()]);
     assert_eq!(back.model.len(), 2, "the loops come back as one region, the plain polyline stays");
     let e = back.entity(h).unwrap();
@@ -65,14 +65,14 @@ fn region_with_islands_survives_save_and_reopen() {
     assert!(!ents.iter().any(|(k, _)| k == "REGION"));
 
     // Saving again is stable.
-    let again = cadcraft_io::read_dxf(cadcraft_io::write_dxf(&back).as_bytes()).unwrap();
+    let again = add_cad_io::read_dxf(add_cad_io::write_dxf(&back).as_bytes()).unwrap();
     assert_eq!(regions(&again), vec![r]);
 }
 
 #[test]
 fn foreign_region_stays_unknown() {
     let text = "0\nSECTION\n2\nENTITIES\n0\nREGION\n5\n2B\n100\nAcDbEntity\n8\n0\n100\nAcDbModelerGeometry\n70\n1\n1\nabc\n0\nENDSEC\n0\nEOF\n";
-    let d = cadcraft_io::read_dxf(text.as_bytes()).unwrap();
+    let d = add_cad_io::read_dxf(text.as_bytes()).unwrap();
     assert!(matches!(&d.model.iter().next().unwrap().kind, EntityKind::Unknown(u) if u.dxf_type == "REGION"));
 }
 
@@ -86,12 +86,12 @@ fn hostile_region_xdata_does_not_panic() {
     t.push_str("0\nLWPOLYLINE\n5\n31\n8\n0\n90\n1\n10\nnan\n1001\nCADCRAFT\n1000\nREGION\n");
     t.push_str("0\nLWPOLYLINE\n5\n32\n8\n0\n90\n1\n10\n0\n1001\nCADCRAFT\n1000\nREGIONPART\n");
     t.push_str("0\nENDSEC\n0\nEOF\n");
-    let d = cadcraft_io::read_dxf(t.as_bytes()).unwrap();
+    let d = add_cad_io::read_dxf(t.as_bytes()).unwrap();
     for r in regions(&d) {
-        assert!(r.loops.len() <= cadcraft_doc::MAX_REGION_LOOPS);
+        assert!(r.loops.len() <= add_cad_doc::MAX_REGION_LOOPS);
         let _ = r.area();
         let _ = r.props();
     }
-    let _ = cadcraft_io::write_dxf(&d);
-    let _ = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default());
+    let _ = add_cad_io::write_dxf(&d);
+    let _ = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default());
 }

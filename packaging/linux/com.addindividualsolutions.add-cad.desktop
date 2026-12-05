@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ADD CAD
+GenericName=Computer-Aided Design
+Comment=Draft, dimension and plot 2D drawings; open DXF and DWG files
+Exec=add-cad %F
+TryExec=add-cad
+Icon=com.addindividualsolutions.add-cad
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.addindividualsolutions.add-cad
+Categories=Graphics;Engineering;VectorGraphics;
+MimeType=image/vnd.dxf;image/vnd.dwg;application/x-dxf;application/acad;
+Keywords=cad;drafting;dxf;dwg;drawing;engineering;architecture;mechanical;

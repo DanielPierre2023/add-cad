@@ -2,8 +2,8 @@
 //! outline its edges make. Read in file order, its vertex list jumps between edges, and the
 //! even-odd fill fills the polygon of those jumps instead.
 
-use cadcraft_doc::{EntityKind, HatchLoop};
-use cadcraft_geom::{PolyVertex, Vec2};
+use add_cad_doc::{EntityKind, HatchLoop};
+use add_cad_geom::{PolyVertex, Vec2};
 
 /// A boundary edge as a DXF HATCH stores it (DXF Reference, HATCH boundary path data).
 #[derive(Clone)]
@@ -64,7 +64,7 @@ fn dxf(paths: &[Vec<Edge>]) -> String {
     s
 }
 
-fn loops_of(d: &cadcraft_doc::Drawing) -> Vec<HatchLoop> {
+fn loops_of(d: &add_cad_doc::Drawing) -> Vec<HatchLoop> {
     let hatch = d.model.iter().find_map(|e| match &e.kind {
         EntityKind::Hatch(h) => Some(h.loops.clone()),
         _ => None,
@@ -73,7 +73,7 @@ fn loops_of(d: &cadcraft_doc::Drawing) -> Vec<HatchLoop> {
 }
 
 fn read_loops(paths: &[Vec<Edge>]) -> Vec<HatchLoop> {
-    loops_of(&cadcraft_io::read(dxf(paths).as_bytes(), "edges.dxf").expect("read DXF"))
+    loops_of(&add_cad_io::read(dxf(paths).as_bytes(), "edges.dxf").expect("read DXF"))
 }
 
 /// The vertices of the one loop of a hatch with one edge path.
@@ -338,9 +338,9 @@ fn a_later_outline_closes_at_its_exact_start() {
 #[test]
 fn a_chained_loop_is_saved_as_it_was_read() {
     let in_order = vertices(&[line(A, B), line(B, C), line(C, D), line(D, A)]);
-    let shuffled = cadcraft_io::read(dxf(&[vec![line(A, B), line(D, C), line(B, C), line(A, D)]]).as_bytes(), "edges.dxf").expect("read");
-    let saved = cadcraft_io::write_dxf(&shuffled);
-    let back = loops_of(&cadcraft_io::read(saved.as_bytes(), "saved.dxf").expect("reopen"));
+    let shuffled = add_cad_io::read(dxf(&[vec![line(A, B), line(D, C), line(B, C), line(A, D)]]).as_bytes(), "edges.dxf").expect("read");
+    let saved = add_cad_io::write_dxf(&shuffled);
+    let back = loops_of(&add_cad_io::read(saved.as_bytes(), "saved.dxf").expect("reopen"));
     assert_eq!(back.len(), 1);
     assert_same(&back[0].vertices, &in_order);
     assert_same(&back[0].vertices, &loops_of(&shuffled)[0].vertices);
@@ -349,12 +349,12 @@ fn a_chained_loop_is_saved_as_it_was_read() {
 #[test]
 #[cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))]
 fn a_dwg_edge_path_out_of_order_reads_as_the_outline() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let in_order = vertices(&[line(A, B), line(B, C), line(C, D), line(D, A)]);
     let text = dxf(&[vec![line(A, B), line(D, C), line(B, C), line(A, D)]]);
     let doc = acadrust::DxfReader::from_reader(std::io::Cursor::new(text.into_bytes())).expect("acadrust reads the DXF").read().expect("parse");
     let dwg = acadrust::DwgWriter::write_to_vec(&doc).expect("acadrust writes a DWG");
-    let loops = loops_of(&cadcraft_io::read(&dwg, "edges.dwg").expect("read DWG"));
+    let loops = loops_of(&add_cad_io::read(&dwg, "edges.dwg").expect("read DWG"));
     assert_eq!(loops.len(), 1);
     assert_same(&loops[0].vertices, &in_order);
 }

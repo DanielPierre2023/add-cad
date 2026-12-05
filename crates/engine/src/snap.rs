@@ -7,8 +7,8 @@ mod viewport;
 
 pub use viewport::ViewportPoint;
 
-use cadcraft_doc::{Drawing, EntityKind, Handle, Insert, MAX_BLOCK_DEPTH, Prim, Space};
-use cadcraft_geom::{Bounds2, Circle, EPS, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext};
+use add_cad_doc::{Drawing, EntityKind, Handle, Insert, MAX_BLOCK_DEPTH, Prim, Space};
+use add_cad_geom::{Bounds2, Circle, EPS, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext};
 use serde::Serialize;
 
 /// OSMODE bits.
@@ -121,7 +121,7 @@ impl SnapCurve {
         match self {
             // A zero sweep is how a full circle is stored (see `fix_circle`): the whole circle.
             SnapCurve::Arc { center, radius, start, end } => {
-                (*start - *end).abs() < 1e-12 || cadcraft_geom::Arc::new(*center, *radius, *start, *end).contains_angle(center.angle_to(p))
+                (*start - *end).abs() < 1e-12 || add_cad_geom::Arc::new(*center, *radius, *start, *end).contains_angle(center.angle_to(p))
             }
             _ => true,
         }
@@ -147,7 +147,7 @@ impl SnapCurve {
                     [*center + u * *radius, *center - u * *radius].into_iter().filter(|q| self.contains(*q)).collect()
                 }
             }
-            SnapCurve::Line { a, b } => line_dir(*a, *b).map(|_| vec![cadcraft_geom::Line::new(*a, *b).project(p)]).unwrap_or_default(),
+            SnapCurve::Line { a, b } => line_dir(*a, *b).map(|_| vec![add_cad_geom::Line::new(*a, *b).project(p)]).unwrap_or_default(),
         }
     }
 }
@@ -179,7 +179,7 @@ pub fn tangent_point_in_direction(curve: &SnapCurve, dir: f64, hint: Vec2) -> Op
             let n = dir + std::f64::consts::FRAC_PI_2;
             let c1 = *center + Vec2::new(n.cos(), n.sin()) * *radius;
             let c2 = *center - Vec2::new(n.cos(), n.sin()) * *radius;
-            let on = cadcraft_geom::Arc::new(*center, *radius, *start, *end);
+            let on = add_cad_geom::Arc::new(*center, *radius, *start, *end);
             let ok = |c: Vec2| on.contains_angle(center.angle_to(c));
             let (c1, c2) = (ok(c1).then_some(c1), ok(c2).then_some(c2));
             match (c1, c2) {
@@ -205,20 +205,20 @@ fn name_of(m: u32) -> &'static str {
 fn prim_segments(p: &Prim) -> Vec<Segment> {
     match p {
         Prim::Seg(s) => vec![*s],
-        Prim::Circle(c) => vec![Segment::Arc { arc: cadcraft_geom::Arc::new(c.center, c.radius, 0.0, 0.0), ccw: true }],
-        Prim::Infinite { base, dir, .. } => vec![Segment::Line(cadcraft_geom::Line::new(*base - *dir * 1e7, *base + *dir * 1e7))],
+        Prim::Circle(c) => vec![Segment::Arc { arc: add_cad_geom::Arc::new(c.center, c.radius, 0.0, 0.0), ccw: true }],
+        Prim::Infinite { base, dir, .. } => vec![Segment::Line(add_cad_geom::Line::new(*base - *dir * 1e7, *base + *dir * 1e7))],
         Prim::Ellipse(e) => {
             let mut pts = Vec::new();
             e.tessellate(e.major.len() * 1e-3, &mut pts);
-            pts.windows(2).filter_map(|w| Some(Segment::Line(cadcraft_geom::Line::new(*w.first()?, *w.get(1)?)))).collect()
+            pts.windows(2).filter_map(|w| Some(Segment::Line(add_cad_geom::Line::new(*w.first()?, *w.get(1)?)))).collect()
         }
         Prim::Spline(s) => {
             let pts = s.tessellate(1e-3);
-            pts.windows(2).filter_map(|w| Some(Segment::Line(cadcraft_geom::Line::new(*w.first()?, *w.get(1)?)))).collect()
+            pts.windows(2).filter_map(|w| Some(Segment::Line(add_cad_geom::Line::new(*w.first()?, *w.get(1)?)))).collect()
         }
         Prim::Fill(f) => {
             let n = f.len();
-            (0..n).filter_map(|i| Some(Segment::Line(cadcraft_geom::Line::new(*f.get(i)?, *f.get((i + 1) % n)?)))).collect()
+            (0..n).filter_map(|i| Some(Segment::Line(add_cad_geom::Line::new(*f.get(i)?, *f.get((i + 1) % n)?)))).collect()
         }
         Prim::Point(_) => Vec::new(),
     }
@@ -776,7 +776,7 @@ impl Sink<'_> {
                     // Only the quadrant points the arc passes through.
                     for k in 0..4 {
                         let t = k as f64 * PI / 2.0;
-                        if cadcraft_geom::angle_in_sweep(t, el.start, el.end) {
+                        if add_cad_geom::angle_in_sweep(t, el.start, el.end) {
                             cands.push((mode::QUA, el.at_param(t)));
                         }
                     }
@@ -822,7 +822,7 @@ impl Sink<'_> {
         // The centroid of the area a closed polyline or spline encloses.
         let pts = match kind {
             EntityKind::LwPolyline(pl) if pl.closed => {
-                cadcraft_geom::Polyline { vertices: pl.vertices.clone(), closed: true }.tessellate(self.aperture / 10.0)
+                add_cad_geom::Polyline { vertices: pl.vertices.clone(), closed: true }.tessellate(self.aperture / 10.0)
             }
             EntityKind::Spline(s) if s.closed => s.tessellate(1e-3),
             _ => Vec::new(),
@@ -837,13 +837,13 @@ impl Sink<'_> {
     /// A dimension snaps to what it draws, as in AutoCAD (into its block): the objects of its
     /// block when the drawing has one (read from a file), else the lines generated from it
     /// (Endpoint on their ends); Node on its definition points.
-    fn dimension(&mut self, d: &Drawing, dm: &cadcraft_doc::Dimension, budget: &mut usize, frozen: &[String]) {
+    fn dimension(&mut self, d: &Drawing, dm: &add_cad_doc::Dimension, budget: &mut usize, frozen: &[String]) {
         match dm.block.as_ref().and_then(|n| d.block(n)) {
             Some(blk) => {
                 block_leaves(d, &dimension_reference(blk, dm), &Mat3::IDENTITY, 0, budget, frozen, &mut |k, m| self.object(k, Some(m)));
             }
             None => {
-                let g = cadcraft_render::dimension_in(d, dm);
+                let g = add_cad_render::dimension_in(d, dm);
                 for line in &g.lines {
                     let (Some(a), Some(b)) = (line.first(), line.last()) else { continue };
                     if self.osmode & mode::END != 0 {
@@ -854,7 +854,7 @@ impl Sink<'_> {
                     }
                     for w in line.windows(2) {
                         if let [p, q] = w {
-                            let s = Prim::Seg(Segment::Line(cadcraft_geom::Line::new(*p, *q)));
+                            let s = Prim::Seg(Segment::Line(add_cad_geom::Line::new(*p, *q)));
                             if prim_near(&s, &self.probe, self.aperture) {
                                 self.near.push(s);
                             }
@@ -870,8 +870,8 @@ impl Sink<'_> {
 }
 
 /// The definition points of a dimension that its kind uses.
-fn dim_def_points(dm: &cadcraft_doc::Dimension) -> Vec<Vec2> {
-    use cadcraft_doc::DimKind;
+fn dim_def_points(dm: &add_cad_doc::Dimension) -> Vec<Vec2> {
+    use add_cad_doc::DimKind;
     let pts = match dm.kind {
         DimKind::Linear { .. } | DimKind::Aligned | DimKind::ArcLength => vec![dm.defpt, dm.p13, dm.p14],
         DimKind::Radius | DimKind::Diameter => vec![dm.defpt, dm.p15],
@@ -939,11 +939,11 @@ fn block_leaves(d: &Drawing, ins: &Insert, m: &Mat3, depth: usize, budget: &mut 
 /// The reference that places a dimension's block as the renderer draws it: the block holds world
 /// geometry, moved by the insertion point (DXF group 12, which an older AutoCAD sets for a moved
 /// dimension; #2634).
-fn dimension_reference(blk: &cadcraft_doc::Block, dm: &cadcraft_doc::Dimension) -> Insert {
+fn dimension_reference(blk: &add_cad_doc::Block, dm: &add_cad_doc::Dimension) -> Insert {
     Insert {
         block: blk.name.clone(),
         insert: blk.base + dm.insertion_point,
-        scale: cadcraft_geom::Vec3::new(1.0, 1.0, 1.0),
+        scale: add_cad_geom::Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
         cols: 1,
@@ -973,13 +973,13 @@ fn prim_near(p: &Prim, probe: &Bounds2, aperture: f64) -> bool {
 fn xform_prim(p: &Prim, m: &Mat3) -> Prim {
     let mirror = m.is_mirroring();
     match p {
-        Prim::Seg(Segment::Line(l)) => Prim::Seg(Segment::Line(cadcraft_geom::Line::new(m.apply(l.a), m.apply(l.b)))),
+        Prim::Seg(Segment::Line(l)) => Prim::Seg(Segment::Line(add_cad_geom::Line::new(m.apply(l.a), m.apply(l.b)))),
         Prim::Seg(Segment::Arc { arc, ccw }) => match m.similarity_scale() {
             Some(s) => {
                 let c = m.apply(arc.center);
                 let (a0, a1) = (c.angle_to(m.apply(arc.start_point())), c.angle_to(m.apply(arc.end_point())));
                 let (start, end) = if mirror { (a1, a0) } else { (a0, a1) };
-                Prim::Seg(Segment::Arc { arc: cadcraft_geom::Arc::new(c, arc.radius * s, start, end), ccw: *ccw != mirror })
+                Prim::Seg(Segment::Arc { arc: add_cad_geom::Arc::new(c, arc.radius * s, start, end), ccw: *ccw != mirror })
             }
             None => {
                 let e = Ellipse { center: arc.center, major: Vec2::X * arc.radius, ratio: 1.0, start: arc.start, end: arc.end };
@@ -1019,9 +1019,9 @@ fn deferred_hits(prims: &[Prim], cursor: Vec2, aperture: f64, osmode: u32, clip:
         // anywhere.
         let at = match curve {
             SnapCurve::Circle { center, radius } => Circle::new(center, radius).closest(cursor),
-            SnapCurve::Arc { center, radius, start, end } => cadcraft_geom::Arc::new(center, radius, start, end).closest(cursor),
+            SnapCurve::Arc { center, radius, start, end } => add_cad_geom::Arc::new(center, radius, start, end).closest(cursor),
             SnapCurve::Line { a, b } => {
-                let l = cadcraft_geom::Line::new(a, b);
+                let l = add_cad_geom::Line::new(a, b);
                 if matches!(p, Prim::Seg(_)) { l.closest(cursor) } else { l.project(cursor) }
             }
         };
@@ -1091,7 +1091,7 @@ fn deferred_pairs(d1: &Deferred, d2: &Deferred) -> Option<Vec<(Vec2, Vec2)>> {
         // Perpendicular to a line: the tangent runs along the line's normal.
         ((mode::TAN, C { center, radius }), (mode::PER, L { a, b })) => {
             let Some(v) = line_dir(a, b) else { return Some(Vec::new()) };
-            let l = cadcraft_geom::Line::new(a, b);
+            let l = add_cad_geom::Line::new(a, b);
             [center + v * radius, center - v * radius].into_iter().map(|t| (t, l.project(t))).collect()
         }
         ((mode::PER, C { center: k1, radius: r1 }), (mode::PER, C { center: k2, radius: r2 })) => {
@@ -1109,8 +1109,8 @@ fn deferred_pairs(d1: &Deferred, d2: &Deferred) -> Option<Vec<(Vec2, Vec2)>> {
         }
         ((mode::PER, C { center: k, radius: rk }), (mode::PER, L { a, b })) => {
             let Some(v) = line_dir(a, b) else { return Some(Vec::new()) };
-            let f = cadcraft_geom::Line::new(a, b).project(k);
-            let u = if f.dist(k) > cadcraft_geom::EPS { (f - k).normalized() } else { v.perp() };
+            let f = add_cad_geom::Line::new(a, b).project(k);
+            let u = if f.dist(k) > add_cad_geom::EPS { (f - k).normalized() } else { v.perp() };
             vec![(k + u * rk, f), (k - u * rk, f)]
         }
         ((mode::PER, L { a: a1, b: b1 }), (mode::PER, L { a: a2, b: b2 })) => {
@@ -1119,8 +1119,8 @@ fn deferred_pairs(d1: &Deferred, d2: &Deferred) -> Option<Vec<(Vec2, Vec2)>> {
             if v1.cross(v2).abs() > 1e-9 {
                 return Some(Vec::new());
             }
-            let p = cadcraft_geom::Line::new(a1, b1).project(d1.at);
-            vec![(p, cadcraft_geom::Line::new(a2, b2).project(p))]
+            let p = add_cad_geom::Line::new(a1, b1).project(d1.at);
+            vec![(p, add_cad_geom::Line::new(a2, b2).project(p))]
         }
         _ => return None,
     };
@@ -1138,7 +1138,7 @@ fn line_dir(a: Vec2, b: Vec2) -> Option<Vec2> {
 /// The finite, non-degenerate candidate closest to the picks.
 fn pick_best(cands: impl Iterator<Item = (Vec2, Vec2)>, at1: Vec2, at2: Option<Vec2>) -> Option<(Vec2, Vec2)> {
     cands
-        .filter(|(p, q)| p.is_finite() && q.is_finite() && p.dist(*q) > cadcraft_geom::EPS)
+        .filter(|(p, q)| p.is_finite() && q.is_finite() && p.dist(*q) > add_cad_geom::EPS)
         .map(|(p, q)| (p.dist(at1) + at2.map_or(0.0, |a| q.dist(a)), (p, q)))
         .filter(|(cost, _)| cost.is_finite())
         .min_by(|x, y| x.0.total_cmp(&y.0))
@@ -1149,7 +1149,7 @@ fn pick_best(cands: impl Iterator<Item = (Vec2, Vec2)>, at1: Vec2, at2: Option<V
 fn fix_circle(s: &Segment) -> Segment {
     match *s {
         Segment::Arc { arc, ccw } if (arc.start - arc.end).abs() < 1e-15 => {
-            Segment::Arc { arc: cadcraft_geom::Arc { start: 0.0, end: cadcraft_geom::TAU - 1e-12, ..arc }, ccw }
+            Segment::Arc { arc: add_cad_geom::Arc { start: 0.0, end: add_cad_geom::TAU - 1e-12, ..arc }, ccw }
         }
         other => other,
     }
@@ -1204,7 +1204,7 @@ pub fn polar(base: Vec2, p: Vec2, inc: f64, tol: f64) -> Option<(Vec2, f64)> {
     let snapped = k * inc;
     if (a - snapped).abs() <= tol {
         let dir = Vec2::from_angle(snapped);
-        Some((base + dir * d.dot(dir), cadcraft_geom::norm_angle(snapped)))
+        Some((base + dir * d.dot(dir), add_cad_geom::norm_angle(snapped)))
     } else {
         None
     }
@@ -1244,22 +1244,22 @@ pub fn grid_frame_in(d: &Drawing, space: &Space) -> (Vec2, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cadcraft_doc::{Common, Line};
-    use cadcraft_geom::Vec3;
+    use add_cad_doc::{Common, Line};
+    use add_cad_geom::Vec3;
 
     fn drawing() -> Drawing {
         let mut d = Drawing::new_imperial();
         let l = |a: (f64, f64), b: (f64, f64)| EntityKind::Line(Line { a: Vec3::new(a.0, a.1, 0.0), b: Vec3::new(b.0, b.1, 0.0) });
         d.add(&Space::Model, Common::default(), l((0.0, 0.0), (10.0, 0.0))).unwrap();
         d.add(&Space::Model, Common::default(), l((5.0, -5.0), (5.0, 5.0))).unwrap();
-        d.add(&Space::Model, Common::default(), EntityKind::Circle(cadcraft_doc::Circle { center: Vec3::new(20.0, 0.0, 0.0), radius: 2.0 })).unwrap();
+        d.add(&Space::Model, Common::default(), EntityKind::Circle(add_cad_doc::Circle { center: Vec3::new(20.0, 0.0, 0.0), radius: 2.0 })).unwrap();
         d
     }
 
     #[test]
     fn alignment_targets_stay_on_a_ray_and_off_frozen_layers() {
         let mut d = Drawing::new_imperial();
-        let ray = |base: (f64, f64)| EntityKind::Ray(cadcraft_doc::RayLine { base: Vec3::new(base.0, base.1, 0.0), dir: Vec3::new(1.0, 0.0, 0.0) });
+        let ray = |base: (f64, f64)| EntityKind::Ray(add_cad_doc::RayLine { base: Vec3::new(base.0, base.1, 0.0), dir: Vec3::new(1.0, 0.0, 0.0) });
         d.add(&Space::Model, Common::default(), ray((0.0, 0.0))).unwrap();
         // Behind the ray: its base is the nearest point, out of a small aperture.
         assert_eq!(nearest_with_direction(&d, &Space::Model, Vec2::new(-5.0, 0.0), 0.5, &[], Handle(0)), None);
@@ -1297,7 +1297,7 @@ mod tests {
                 d.add(&Space::Model, Common::default(), line.clone()).unwrap();
             }
             for _ in 0..2100 {
-                let t = cadcraft_doc::MText {
+                let t = add_cad_doc::MText {
                     insert: Vec3::new(0.0, 0.0, 0.0),
                     height: 2.5,
                     width: 10.0,
@@ -1328,7 +1328,7 @@ mod tests {
     fn crowded_blank_frames_end_snap(ins_at: Vec2, cursor: Vec2, aperture: f64, osmode: u32) -> Option<Vec2> {
         let mut d = Drawing::new_metric();
         for _ in 0..2001 {
-            let t = cadcraft_doc::MText {
+            let t = add_cad_doc::MText {
                 insert: Vec3::new(ins_at.x, ins_at.y, 0.0),
                 height: 2.5,
                 width: 10.0,
@@ -1371,15 +1371,15 @@ mod tests {
     fn crowded_blank_mleader_ins(block_at: Option<f64>, probe: Vec2) -> Option<Vec2> {
         let mut s = crate::Session::new();
         let r = s.execute("mleader", &serde_json::json!({ "points": [[0, 0], [20, 0]], "text": "   " })).unwrap();
-        let h = cadcraft_doc::Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
+        let h = add_cad_doc::Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
         let landing = {
             let d = s.doc_mut().unwrap();
             if block_at.is_some() {
                 // A block whose geometry (a line 60 long) covers its base point, at the stored insertion
                 // and, drawn at 1:2 about the landing, at the scaled one too.
-                let mut blk = cadcraft_doc::Block::new("BLK");
+                let mut blk = add_cad_doc::Block::new("BLK");
                 let line = EntityKind::Line(Line { a: Vec3::ZERO, b: Vec3::new(60.0, 0.0, 0.0) });
-                blk.entities.push(cadcraft_doc::Entity::new(cadcraft_doc::Handle(1), line));
+                blk.entities.push(add_cad_doc::Entity::new(add_cad_doc::Handle(1), line));
                 d.blocks.insert("BLK".into(), std::sync::Arc::new(blk));
             }
             d.header.set_str("CANNOSCALE", "1:2");
@@ -1395,7 +1395,7 @@ mod tests {
                 t.attach = 1;
                 t.rotation = 0.0;
                 if let Some(x) = block_at {
-                    m.block = Some(cadcraft_doc::Insert {
+                    m.block = Some(add_cad_doc::Insert {
                         block: "BLK".into(),
                         insert: landing + Vec3::new(x, 0.0, 0.0),
                         scale: Vec3::new(1.0, 1.0, 1.0),
@@ -1411,7 +1411,7 @@ mod tests {
         // Blank frames (10 x 2.5, top-left at the insert) cover the cursor; their inserts do not.
         let d = s.doc_mut().unwrap();
         for _ in 0..2100 {
-            let t = cadcraft_doc::MText {
+            let t = add_cad_doc::MText {
                 insert: Vec3::new(cursor.x - 5.0, cursor.y + 1.0, 0.0),
                 height: 2.5,
                 width: 10.0,
@@ -1609,7 +1609,7 @@ mod tests {
         d.add(
             &Space::Model,
             Common::default(),
-            EntityKind::Arc(cadcraft_doc::Arc { center: Vec3::new(20.0, 0.0, 0.0), radius: 2.0, start: 0.0, end: std::f64::consts::FRAC_PI_2 }),
+            EntityKind::Arc(add_cad_doc::Arc { center: Vec3::new(20.0, 0.0, 0.0), radius: 2.0, start: 0.0, end: std::f64::consts::FRAC_PI_2 }),
         )
         .unwrap();
         d
@@ -1617,7 +1617,7 @@ mod tests {
 
     fn on_arc(p: Vec2) -> bool {
         let a = Vec2::new(20.0, 0.0).angle_to(p);
-        cadcraft_geom::angle_in_sweep(a, 0.0, std::f64::consts::FRAC_PI_2) && (p.dist(Vec2::new(20.0, 0.0)) - 2.0).abs() < 1e-9
+        add_cad_geom::angle_in_sweep(a, 0.0, std::f64::consts::FRAC_PI_2) && (p.dist(Vec2::new(20.0, 0.0)) - 2.0).abs() < 1e-9
     }
 
     #[test]

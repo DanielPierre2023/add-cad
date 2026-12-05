@@ -1,9 +1,9 @@
 //! MTEXT columns and paragraph codes survive a DXF round trip (#532): the column groups
 //! 75/76/78/79/48/49/50, tabs as `^I`, carets as `^ `.
 
-use cadcraft_doc::{Common, Drawing, EntityKind, MText, MTextColumnType, MTextColumns, Space};
-use cadcraft_geom::Vec3;
-use cadcraft_io::{SaveOptions, Version, entity_from_groups, read_dxf, write_dxf, write_with};
+use add_cad_doc::{Common, Drawing, EntityKind, MText, MTextColumnType, MTextColumns, Space};
+use add_cad_geom::Vec3;
+use add_cad_io::{SaveOptions, Version, entity_from_groups, read_dxf, write_dxf, write_with};
 use craft_dxf::Tag;
 
 fn mtext(contents: &str, rotation: f64, columns: Option<MTextColumns>) -> MText {
@@ -101,7 +101,7 @@ fn legacy_column_groups_stay_in_the_mtext_subclass() {
 
 #[test]
 fn heights_written_without_a_count_are_all_kept() {
-    // Files written before the height count (CADCraft up to f536bf4) have group 76 = n and n
+    // Files written before the height count (ADD CAD up to f536bf4) have group 76 = n and n
     // heights, no count: the first 50 is a height there (#2247 review).
     let mut d = Drawing::new_metric();
     d.add(&Space::Model, Common::default(), EntityKind::MText(mtext("x", 0.0, None))).unwrap();
@@ -217,7 +217,7 @@ fn layer_after_an_entmake_subclass_marker_is_kept() {
     let tags = [Tag::s(100, "AcDbLine"), Tag::s(8, "Walls"), Tag::i(62, 3), Tag::f(10, 0.0), Tag::f(20, 0.0), Tag::f(11, 1.0), Tag::f(21, 0.0)];
     let Some((common, _)) = entity_from_groups("LINE", &tags) else { panic!("LINE was not read") };
     assert_eq!(common.layer, "Walls");
-    assert_eq!(common.color, cadcraft_color::Color::from_aci(3));
+    assert_eq!(common.color, add_cad_color::Color::from_aci(3));
 }
 
 #[test]
@@ -241,7 +241,7 @@ fn markers_inside_an_application_group_do_not_end_the_entity_groups() {
     ];
     let Some((common, _)) = entity_from_groups("LINE", &tags) else { panic!("LINE was not read") };
     assert_eq!(common.layer, "Walls");
-    assert_eq!(common.color, cadcraft_color::Color::from_aci(3));
+    assert_eq!(common.color, add_cad_color::Color::from_aci(3));
 }
 
 // ---- #2248: R2018 embedded column object ----

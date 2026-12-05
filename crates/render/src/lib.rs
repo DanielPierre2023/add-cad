@@ -1,4 +1,4 @@
-//! CADCraft rendering.
+//! ADD CAD rendering.
 //!
 //! [`build`] turns a drawing space into a [`DisplayList`]: world-space polylines, filled
 //! triangles and points, each tagged with its top-level entity handle and resolved colour.
@@ -26,9 +26,9 @@ mod tolerance;
 pub mod units;
 mod wide;
 
-use cadcraft_color::{Color, Rgb};
-use cadcraft_doc::{Drawing, Entity, EntityKind, Handle, Lineweight, Prim, Space};
-use cadcraft_geom::{Bounds2, Mat3, Polyline, Vec2};
+use add_cad_color::{Color, Rgb};
+use add_cad_doc::{Drawing, Entity, EntityKind, Handle, Lineweight, Prim, Space};
+use add_cad_geom::{Bounds2, Mat3, Polyline, Vec2};
 use pen::Pen;
 
 pub use dim::{ArrowGeom, Arrowhead, DimGeometry, DimText, LineRole, arrowhead, dimension_geometry, dimension_geometry_with, format_linear_value};
@@ -103,7 +103,7 @@ struct Ctx<'a> {
     block_transparency: u8,
     /// The block whose contents are being drawn (`None` at the top level): a dimension in it whose
     /// own block leads back to it is drawn from its definition points (see [`loops`]).
-    block: Option<&'a cadcraft_doc::Block>,
+    block: Option<&'a add_cad_doc::Block>,
 }
 
 impl Ctx<'_> {
@@ -154,7 +154,7 @@ pub const MAX_BLOCK_EXPANSION: usize = 2_000_000;
 /// tessellated circle, or of a block of hatches and filled text, would otherwise build billions
 /// of points and end the process when memory runs out. Past the limit the remaining objects are
 /// not drawn and [`DisplayList::truncated`] is set. At 16 bytes a point this is 1 GiB, sixteen
-/// times the [`cadcraft_geom::MAX_TESSELLATED_POINTS`] one polyline may sample; a large real
+/// times the [`add_cad_geom::MAX_TESSELLATED_POINTS`] one polyline may sample; a large real
 /// drawing (a million objects with tens of thousands of texts, drawn at screen detail or in full
 /// for a plot) is expected to hold a few tens of millions.
 pub const MAX_DISPLAY_POINTS: usize = 64_000_000;
@@ -229,7 +229,7 @@ impl<'a> Builder<'a> {
         });
     }
     /// The pixels of image `i` over its rectangle, cut to its clip boundary.
-    fn image(&mut self, ctx: &Ctx, color: Ink, i: &cadcraft_doc::Image, raster: &std::sync::Arc<cadcraft_doc::Raster>) {
+    fn image(&mut self, ctx: &Ctx, color: Ink, i: &add_cad_doc::Image, raster: &std::sync::Arc<add_cad_doc::Raster>) {
         // Where the entity puts its picture: the top-left corner, and one of its pixels to the
         // right and down.
         let top_left = ctx.xf.apply(i.insert.xy() + i.v.xy() * i.size.y);
@@ -300,7 +300,7 @@ impl<'a> Builder<'a> {
         });
     }
     /// Shaped text: strokes as polylines; TrueType glyphs filled (TEXTFILL) or outlined.
-    fn shaped(&mut self, ctx: &Ctx, color: Ink, lw: f32, sh: &cadcraft_fonts::Shaped) {
+    fn shaped(&mut self, ctx: &Ctx, color: Ink, lw: f32, sh: &add_cad_fonts::Shaped) {
         for s in &sh.strokes {
             self.polyline(ctx, color, lw, s);
         }
@@ -321,7 +321,7 @@ impl<'a> Builder<'a> {
                 while text.next_if(|t| t.outline < i).is_some() {}
                 let glyph = text.next_if(|t| t.outline == i);
                 if let (Some(t), Some(v)) = (glyph, view)
-                    && !crate::text::may_show(crate::text::placement(t, ctx.xf), cadcraft_fonts::ttf::glyph_bounds(&t.face, t.gid), &v)
+                    && !crate::text::may_show(crate::text::placement(t, ctx.xf), add_cad_fonts::ttf::glyph_bounds(&t.face, t.gid), &v)
                 {
                     continue;
                 }
@@ -341,7 +341,7 @@ impl<'a> Builder<'a> {
                     && let (Ok(prim), Ok(verts)) = (u32::try_from(at), u32::try_from(len))
                 {
                     let xf = &ctx.xf;
-                    let glyph = cadcraft_fonts::TextGlyph { origin: xf.apply(t.origin), x: xf.apply_vec(t.x), y: xf.apply_vec(t.y), ..t.clone() };
+                    let glyph = add_cad_fonts::TextGlyph { origin: xf.apply(t.origin), x: xf.apply_vec(t.x), y: xf.apply_vec(t.y), ..t.clone() };
                     let bounds = self.list.prims.get(at).map(|p| Bounds2::from_points(self.list.points(p).iter().copied())).unwrap_or(Bounds2::EMPTY);
                     self.list.texts.push(PlotText { prim, verts, bounds, glyph });
                 }
@@ -413,7 +413,7 @@ impl<'a> Builder<'a> {
     }
     /// Whether block `to` leads back to block `from` in `d`, the drawing being built (see
     /// [`loops`]).
-    fn leads_back(&self, d: &Drawing, from: &cadcraft_doc::Block, to: &cadcraft_doc::Block) -> bool {
+    fn leads_back(&self, d: &Drawing, from: &add_cad_doc::Block, to: &add_cad_doc::Block) -> bool {
         loops::leads_back(d, self.loops, from, to)
     }
     /// Take one unit of the block-expansion budget; false once it is spent, or once the build
@@ -466,7 +466,7 @@ impl linetype::Budget for Builder<'_> {
 /// The clip boundary of image `i` as a closed outline, or `None` when the whole image shows.
 /// `place` gives the position of a point of the entity's pixel grid (x right, y down from the
 /// top-left corner of the image).
-fn image_clip(i: &cadcraft_doc::Image, place: impl Fn(Vec2) -> Vec2) -> Option<Vec<Vec2>> {
+fn image_clip(i: &add_cad_doc::Image, place: impl Fn(Vec2) -> Vec2) -> Option<Vec<Vec2>> {
     if !i.clipping {
         return None;
     }

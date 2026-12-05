@@ -11,7 +11,7 @@ pub(super) struct Objects {
     /// (dictionary handle, entry handle), both upper case, in the order the dictionaries list them.
     entry_order: Vec<(String, String)>,
     /// SCALE objects (the annotation scale list), in file order.
-    scales: Vec<cadcraft_doc::AnnoScale>,
+    scales: Vec<add_cad_doc::AnnoScale>,
     /// XRECORD handle (upper case) → its groups.
     xrecords: HashMap<String, Vec<Tag>>,
     /// XRECORD handles in file order.
@@ -40,7 +40,7 @@ impl Objects {
     pub(super) fn add(&mut self, kind: &str, tags: &[Tag]) {
         let h = T(tags).s(5).map(|h| h.trim().to_ascii_uppercase()).unwrap_or_default();
         match kind {
-            "SCALE" if self.scales.len() < cadcraft_doc::MAX_SCALES => {
+            "SCALE" if self.scales.len() < add_cad_doc::MAX_SCALES => {
                 if let Some(s) = crate::dxf_ext::read_scale(tags)
                     && !self.scales.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name))
                 {
@@ -104,13 +104,13 @@ impl Objects {
     /// are one state, as AutoCAD 2024 opens them (measured with `S` and `s` in both orders): named as
     /// the first of them in the dictionary, holding the last one's record, where the first of their
     /// records comes in the file.
-    fn acad_layer_states(&self, d: &Drawing, rx: &Rx) -> Vec<cadcraft_doc::LayerState> {
+    fn acad_layer_states(&self, d: &Drawing, rx: &Rx) -> Vec<add_cad_doc::LayerState> {
         let dicts: std::collections::HashSet<&str> =
             self.names.iter().filter(|(_, n)| n.eq_ignore_ascii_case(crate::dxf_layer_states::KEY)).map(|(h, _)| h.as_str()).collect();
         if dicts.is_empty() {
             return Vec::new();
         }
-        let mut by_name: HashMap<String, &cadcraft_doc::Layer> = HashMap::with_capacity(d.layers.len());
+        let mut by_name: HashMap<String, &add_cad_doc::Layer> = HashMap::with_capacity(d.layers.len());
         for l in &d.layers {
             by_name.entry(l.name.to_ascii_lowercase()).or_insert(l);
         }
@@ -158,7 +158,7 @@ impl Objects {
         out
     }
 
-    /// The text of the CADCraft XRECORD stored under `key` in a dictionary (its 1/3 strings).
+    /// The text of the ADD CAD XRECORD stored under `key` in a dictionary (its 1/3 strings).
     pub(super) fn xrecord_text(&self, key: &str) -> Option<String> {
         let h = self.names.iter().find(|(_, n)| n.as_str() == key).map(|(h, _)| h)?;
         let tags = self.xrecords.get(h)?;
@@ -172,7 +172,7 @@ impl Objects {
         Some(text)
     }
 
-    /// Model space's UCS name ($UCSNAME, or CADCraft's copy when the file lost it, as through
+    /// Model space's UCS name ($UCSNAME, or ADD CAD's copy when the file lost it, as through
     /// DWG): kept only while the current UCS is still exactly that named UCS, else unnamed.
     fn apply_ucs_name(&self, d: &mut Drawing) {
         let header_name = d.header.str("UCSNAME", "").trim().to_string();
@@ -239,7 +239,7 @@ impl Objects {
                 d.table_styles
                     .iter()
                     .find(|s| s.name.eq_ignore_ascii_case(style))
-                    .map_or(cadcraft_doc::TableStyle::default().text_height, |s| s.text_height)
+                    .map_or(add_cad_doc::TableStyle::default().text_height, |s| s.text_height)
             };
             let _ = d.modify_entity(*h, |e| {
                 if let EntityKind::Table(t) = &mut e.kind {
@@ -323,16 +323,16 @@ impl Objects {
             d.parametric = p;
         }
         // The annotation scale list (a metric drawing without one gets the metric defaults),
-        // then CADCraft's annotative scaling record.
+        // then ADD CAD's annotative scaling record.
         if !self.scales.is_empty() {
             d.scales = self.scales.clone();
         } else if d.header.i64("MEASUREMENT", 0) == 1 {
-            d.scales = cadcraft_doc::metric_scales();
+            d.scales = add_cad_doc::metric_scales();
         }
         if let Some(p) = self.xrecord_text(crate::dxf_ext::ANNOTATION_KEY).and_then(|t| crate::dxf_ext::parse_anno(&t)) {
             crate::dxf_ext::apply_anno(d, p);
         }
-        // Saved layer states: AutoCAD's, then those of CADCraft's own record (a file of an
+        // Saved layer states: AutoCAD's, then those of ADD CAD's own record (a file of an
         // earlier version keeps them all there) that AutoCAD's doesn't hold.
         let mut states = self.acad_layer_states(d, rx);
         if let Some(own) = self.xrecord_text(crate::dxf_ext::LAYER_STATES_KEY).and_then(|t| crate::dxf_ext::parse_layer_states(&t)) {
@@ -358,7 +358,7 @@ impl Objects {
         }
         self.apply_layout_ucss(d, rx);
         self.apply_groups(d);
-        // Standard associativity, for dimensions without CADCraft's exact links.
+        // Standard associativity, for dimensions without ADD CAD's exact links.
         for tags in &self.dimassocs {
             dimassoc(d, tags);
         }
@@ -380,7 +380,7 @@ fn owner(tags: &[Tag]) -> Option<String> {
 }
 
 /// Page setup from a LAYOUT object's AcDbPlotSettings fields (sizes and margins in mm), and its
-/// CADCraft xdata in the record's `tags`.
+/// ADD CAD xdata in the record's `tags`.
 pub(super) fn page_setup(t: &T, tags: &[Tag]) -> PageSetup {
     let mut p = PageSetup::default();
     let mm = |code: i32, d: f64| {
@@ -393,9 +393,9 @@ pub(super) fn page_setup(t: &T, tags: &[Tag]) -> PageSetup {
         p.height_mm = w.max(h);
     }
     p.margins_mm = [mm(40, p.margins_mm[0]), mm(41, p.margins_mm[1]), mm(42, p.margins_mm[2]), mm(43, p.margins_mm[3])];
-    // CADCraft's paper units come first (PSUNITS xdata: 0 inches, 1 millimetres, 2 follows
+    // ADD CAD's paper units come first (PSUNITS xdata: 0 inches, 1 millimetres, 2 follows
     // MEASUREMENT), because plot paper units 0 cannot tell an explicit inch layout from an unset
-    // one: earlier CADCraft versions wrote 0 for every layout, so 0 alone is left to MEASUREMENT.
+    // one: earlier ADD CAD versions wrote 0 for every layout, so 0 alone is left to MEASUREMENT.
     // Plot paper units 1 is millimetres (#3249).
     let units = crate::dxf_ext::xdata_list(crate::dxf_ext::xdata(tags, crate::dxf_ext::APP), "PSUNITS");
     p.paper_mm = match units.iter().find(|t| t.code == 1070).map(|t| t.i64()) {
@@ -460,12 +460,12 @@ pub(super) fn page_setup(t: &T, tags: &[Tag]) -> PageSetup {
     p.image_origin =
         t.f(148).zip(t.f(149)).map(|(x, y)| Vec2::new(x, y)).filter(|o| o.is_finite() && o.x.abs() < 1e12 && o.y.abs() < 1e12 && *o != Vec2::ZERO);
     if let Some(start) = t.0.iter().position(|tag| tag.code == 100 && tag.str() == "AcDbPlotSettings") {
-        p.file_plot_settings = Some(Box::new(cadcraft_doc::FilePlotSettings { tags: t.0[start + 1..].to_vec(), page: p.clone() }));
+        p.file_plot_settings = Some(Box::new(add_cad_doc::FilePlotSettings { tags: t.0[start + 1..].to_vec(), page: p.clone() }));
     }
     p
 }
 
-/// A layout's saved paper-space view (centre, height) from CADCraft xdata.
+/// A layout's saved paper-space view (centre, height) from ADD CAD xdata.
 fn layout_view(tags: &[Tag]) -> Option<(Vec2, f64)> {
     let list = crate::dxf_ext::xdata_list(crate::dxf_ext::xdata(tags, crate::dxf_ext::APP), "PSVIEW");
     let g = |c: i32| list.iter().find(|t| t.code == c).map(Tag::f64).filter(|v| v.is_finite());

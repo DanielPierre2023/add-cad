@@ -1,10 +1,10 @@
 //! Proxy graphics name layers by their index in the file's LAYER table (#3094). AutoCAD keeps
 //! layers that only proxy graphics use, but saves the graphics with their old indices after
-//! PURGE removed a layer before them, which moves the graphics to other layers; CADCraft turns the
+//! PURGE removed a layer before them, which moves the graphics to other layers; ADD CAD turns the
 //! indices into the written table's on save.
 
-use cadcraft_doc::{EntityKind, Unknown};
-use cadcraft_io::{read_dxf, write_dxf};
+use add_cad_doc::{EntityKind, Unknown};
+use add_cad_io::{read_dxf, write_dxf};
 
 /// A proxy graphics chunk of type `kind`, its data padded to four bytes.
 fn chunk(kind: u32, data: &[u8]) -> Vec<u8> {
@@ -57,7 +57,7 @@ fn file(a_leer_handle: bool) -> String {
     tags.iter().map(|(c, v)| format!("{c}\n{v}\n")).collect()
 }
 
-fn proxy(d: &cadcraft_doc::Drawing) -> &Unknown {
+fn proxy(d: &add_cad_doc::Drawing) -> &Unknown {
     d.model
         .iter()
         .find_map(|e| match &e.kind {
@@ -68,12 +68,12 @@ fn proxy(d: &cadcraft_doc::Drawing) -> &Unknown {
 }
 
 /// The layers the four circles draw on.
-fn circle_layers(d: &cadcraft_doc::Drawing) -> Vec<String> {
+fn circle_layers(d: &add_cad_doc::Drawing) -> Vec<String> {
     proxy(d).graphics.iter().map(|g| g.common.layer.clone()).collect()
 }
 
 /// The layer indices in the proxy's graphics bytes.
-fn indices(d: &cadcraft_doc::Drawing) -> Vec<u32> {
+fn indices(d: &add_cad_doc::Drawing) -> Vec<u32> {
     let b = proxy(d).proxy_graphics_bytes();
     let mut at = 8;
     let mut out = Vec::new();
@@ -98,7 +98,7 @@ fn indices_resolve_in_the_files_table_and_one_past_it_keeps_the_layer() {
 }
 
 /// AutoCAD's PURGE removes A_LEER and Defpoints and keeps the two layers the graphics use; saved
-/// as AutoCAD saves it, indices 3 and 4 would point past the three-entry table. CADCraft writes
+/// as AutoCAD saves it, indices 3 and 4 would point past the three-entry table. ADD CAD writes
 /// them as 1 and 2.
 #[test]
 fn removing_a_layer_before_the_ones_the_graphics_use_keeps_them_on_save() {
@@ -144,7 +144,7 @@ fn a_proxy_copied_from_another_drawing_keeps_its_layers() {
     target.proxy_layers = vec!["0".into(), "C_EXTRA".into(), "B_NOTIZ".into(), "Defpoints".into(), "A_LEER".into()];
     let order = ["0", "C_EXTRA", "B_NOTIZ", "Defpoints", "A_LEER"];
     target.layers.sort_by_key(|l| order.iter().position(|n| *n == l.name).unwrap_or(99));
-    target.add(&cadcraft_doc::Space::Model, proxy.common.clone(), proxy.kind.clone()).expect("add");
+    target.add(&add_cad_doc::Space::Model, proxy.common.clone(), proxy.kind.clone()).expect("add");
     let again = read_dxf(write_dxf(&target).as_bytes()).expect("reopen");
     assert_eq!(circle_layers(&again), ["0", "B_NOTIZ", "C_EXTRA", "C_EXTRA"]);
 }

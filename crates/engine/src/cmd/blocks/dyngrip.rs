@@ -3,10 +3,10 @@
 //! grip begins, with the reference re-evaluated under the cursor as its preview. Typing a number
 //! at a distance's grip sets the distance, at a rotation grip the angle (degrees).
 
-use cadcraft_doc::color::Color;
-use cadcraft_doc::dynblock::{self, GripPart, GripShape};
-use cadcraft_doc::{Common, Drawing, Entity, EntityKind, Handle, Lineweight, TagKey, Transparency};
-use cadcraft_geom::Vec2;
+use add_cad_doc::color::Color;
+use add_cad_doc::dynblock::{self, GripPart, GripShape};
+use add_cad_doc::{Common, Drawing, Entity, EntityKind, Handle, Lineweight, TagKey, Transparency};
+use add_cad_geom::Vec2;
 use serde_json::{Value, json};
 
 use crate::cmd::{bad, point_param, str_param};
@@ -261,10 +261,10 @@ mod tests {
         // milliseconds.
         const N: usize = 4000;
         let tag = |kind: char, i: usize| format!("{}{kind}{i:05}", "T".repeat(1000));
-        let attrib = |tag: String| cadcraft_doc::Attrib {
+        let attrib = |tag: String| add_cad_doc::Attrib {
             tag,
-            text: cadcraft_doc::Text {
-                insert: cadcraft_geom::Vec3::ZERO,
+            text: add_cad_doc::Text {
+                insert: add_cad_geom::Vec3::ZERO,
                 align_pt: None,
                 height: 1.0,
                 value: "v".into(),
@@ -283,13 +283,13 @@ mod tests {
             modes: Default::default(),
         };
         let mut d = Drawing::new_metric();
-        let mut blk = cadcraft_doc::Block::new("B");
+        let mut blk = add_cad_doc::Block::new("B");
         for (h, i) in (1..).zip(0..N) {
             blk.entities.push(Entity::new(Handle(h), EntityKind::AttDef(attrib(tag('D', i)))));
         }
         d.blocks.insert("B".into(), std::sync::Arc::new(blk));
-        let ins = cadcraft_doc::Insert { block: "B".into(), attribs: (0..N).map(|i| attrib(tag('A', i))).collect(), ..Default::default() };
-        let h = d.add(&cadcraft_doc::Space::Model, Common::default(), EntityKind::Insert(ins)).unwrap();
+        let ins = add_cad_doc::Insert { block: "B".into(), attribs: (0..N).map(|i| attrib(tag('A', i))).collect(), ..Default::default() };
+        let h = d.add(&add_cad_doc::Space::Model, Common::default(), EntityKind::Insert(ins)).unwrap();
         let t = std::time::Instant::now();
         assert_eq!(drawn(&d, h).len(), N);
         assert!(t.elapsed() < std::time::Duration::from_secs(5), "{:?}", t.elapsed());

@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use cadcraft_engine::Session;
-use cadcraft_engine::cmd::file::{IoHooks, base64_encode, set_io};
-use cadcraft_engine::doc::{AssocSnap, Block, Circle, Common, DimAssoc, Drawing, Entity, EntityKind, Group, HVal, Handle, Insert, Line, Space, Text};
-use cadcraft_engine::geom::Vec3;
+use add_cad_engine::Session;
+use add_cad_engine::cmd::file::{IoHooks, base64_encode, set_io};
+use add_cad_engine::doc::{AssocSnap, Block, Circle, Common, DimAssoc, Drawing, Entity, EntityKind, Group, HVal, Handle, Insert, Line, Space, Text};
+use add_cad_engine::geom::Vec3;
 use serde_json::{Value, json};
 
 fn line(a: (f64, f64), b: (f64, f64)) -> EntityKind {
@@ -188,8 +188,8 @@ fn a_clean_drawing_is_left_alone() {
     assert_eq!(s.state().unwrap().undo.len(), undo, "no undo step for nothing");
 
     // What the sample drawings and the drawing commands make is not an error.
-    for d in [cadcraft_engine::sample::bracket(), cadcraft_engine::sample::floor_plan()] {
-        let r = cadcraft_engine::audit::check(&d);
+    for d in [add_cad_engine::sample::bracket(), add_cad_engine::sample::floor_plan()] {
+        let r = add_cad_engine::audit::check(&d);
         assert!(r.issues.is_empty(), "{}", r.message());
     }
     s.execute("dimlinear", &json!({"p1": [0, 0], "p2": [4, 0], "at": [2, 2]})).unwrap();
@@ -232,7 +232,7 @@ fn missing_standard_entries_and_layer_zero_are_recreated() {
     d.text_styles.clear();
     d.dim_styles.clear();
     d.linetypes.retain(|l| !l.name.eq_ignore_ascii_case("Continuous"));
-    d.layers.push(cadcraft_engine::doc::Layer { linetype: "Dashed9".into(), ..cadcraft_engine::doc::Layer::new("L1") });
+    d.layers.push(add_cad_engine::doc::Layer { linetype: "Dashed9".into(), ..add_cad_engine::doc::Layer::new("L1") });
     let r = s.execute("audit", &json!({"fix": true})).unwrap();
     assert!(r["errors"].as_u64().unwrap() >= 5, "{r:#}");
     let d = s.doc().unwrap();
@@ -282,7 +282,7 @@ fn recover_opens_the_file_with_the_fixes_applied() {
     assert_eq!(st.doc.model.len(), 1);
 
     // By path, typed at the command line.
-    let dir = std::env::temp_dir().join(format!("cadcraft-recover-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-cad-recover-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("site.dxf");
     std::fs::write(&path, b"0\nEOF\n").unwrap();
@@ -310,7 +310,7 @@ fn auditctl_generates_adt_report_file() {
     s.execute("setvar", &json!({"name": "AUDITCTL", "value": 1})).unwrap();
     assert_eq!(s.execute("getvar", &json!({"name": "AUDITCTL"})).unwrap()["value"], json!(1));
 
-    let dir = std::env::temp_dir().join(format!("cadcraft-auditctl-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-cad-auditctl-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let dxf_path = dir.join("drawing_test.dxf");
     std::fs::write(&dxf_path, b"dummy").unwrap();
@@ -334,16 +334,16 @@ fn auditctl_generates_adt_report_file() {
 fn a_handle_in_the_reserved_band_is_not_repaired_on_every_audit() {
     // A file object above HANDLE_LIMIT keeps its handle, and the seed deliberately does not move
     // past it (#913). AUDIT must not report that policy as an error its own repair never fixes.
-    let band = Handle(cadcraft_engine::doc::HANDLE_LIMIT);
+    let band = Handle(add_cad_engine::doc::HANDLE_LIMIT);
     let mut d = Drawing::new_imperial();
     d.space_mut(&Space::Model).unwrap().push(Entity { handle: band, common: Common::default(), kind: line((0.0, 0.0), (1.0, 0.0)) });
     d.handseed = band.0;
     for _ in 0..3 {
-        let r = cadcraft_engine::audit::check(&d);
+        let r = add_cad_engine::audit::check(&d);
         assert!(r.issues.iter().all(|i| i.kind != "handseed"), "{}", r.message());
     }
     let mut repaired = d.clone();
-    let r = cadcraft_engine::audit::repair(&mut repaired);
+    let r = add_cad_engine::audit::repair(&mut repaired);
     assert!(r.iter().all(|i| i.kind != "handseed"), "{r:?}");
     assert_eq!(repaired.handseed, band.0, "the seed moved past the file's own handle");
 }
@@ -353,15 +353,15 @@ fn an_ordinary_handle_behind_a_reserved_band_one_is_still_repaired() {
     // The largest handle is in the reserved band, which the seed deliberately does not follow.
     // An ordinary handle above the seed must still be found behind it: it is the one the seed
     // has to move past, and skipping the check would leave AUDIT reporting a clean drawing.
-    let band = Handle(cadcraft_engine::doc::HANDLE_LIMIT);
+    let band = Handle(add_cad_engine::doc::HANDLE_LIMIT);
     let mut d = Drawing::new_imperial();
     let store = d.space_mut(&Space::Model).unwrap();
     store.push(Entity { handle: Handle(20), common: Common::default(), kind: line((0.0, 0.0), (1.0, 0.0)) });
     store.push(Entity { handle: band, common: Common::default(), kind: line((2.0, 0.0), (3.0, 0.0)) });
     d.handseed = 10;
-    let r = cadcraft_engine::audit::repair(&mut d);
+    let r = add_cad_engine::audit::repair(&mut d);
     assert!(r.iter().any(|i| i.kind == "handseed" && i.message.contains("(14)")), "the ordinary handle was hidden: {r:?}");
     assert_eq!(d.handseed, 21, "the seed was not moved past the ordinary handle");
-    let r = cadcraft_engine::audit::repair(&mut d.clone());
+    let r = add_cad_engine::audit::repair(&mut d.clone());
     assert!(r.iter().all(|i| i.kind != "handseed"), "the repair does not stick: {r:?}");
 }

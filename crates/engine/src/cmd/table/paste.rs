@@ -1,7 +1,7 @@
 //! Paste tabular clipboard data (TSV from Excel or other spreadsheets) as a native `ACAD_TABLE`.
 
-use cadcraft_doc::{EntityKind, Table, TableCell, TableStyle};
-use cadcraft_geom::Vec2;
+use add_cad_doc::{EntityKind, Table, TableCell, TableStyle};
+use add_cad_geom::Vec2;
 use serde_json::{Value, json};
 
 use super::{MAX_COLS, MAX_ROWS, style_of};
@@ -104,7 +104,7 @@ fn build_table(st: &TableStyle, at: Vec2, data: &[Vec<String>], text_height: Opt
             if let Some(slot) = col_chars.get_mut(c) {
                 *slot = (*slot).max(max_chars);
             }
-            table_row.push(TableCell { text: cadcraft_doc::mtext_literal(raw), ..TableCell::default() });
+            table_row.push(TableCell { text: add_cad_doc::mtext_literal(raw), ..TableCell::default() });
         }
         row_heights.push(th * (max_lines as f64 * 5.0 / 3.0) + 2.0 * margin);
         cells.push(table_row);
@@ -262,7 +262,7 @@ mod tests {
             s.execute("pastetable", &json!({ "tsv": "ColA\tLong Header Value\n\"Row 1\nRow 2\"\t42", "at": [10, 20], "text_height": 2.0 })).unwrap();
         assert_eq!(res["rows"], 2);
         assert_eq!(res["cols"], 2);
-        let h = cadcraft_doc::Handle::parse_hex(res["handle"].as_str().unwrap()).unwrap();
+        let h = add_cad_doc::Handle::parse_hex(res["handle"].as_str().unwrap()).unwrap();
         let e = s.doc().unwrap().entity(h).unwrap();
         let EntityKind::Table(t) = &e.kind else { panic!("expected table") };
         assert_eq!(t.insert.xy(), Vec2::new(10.0, 20.0));

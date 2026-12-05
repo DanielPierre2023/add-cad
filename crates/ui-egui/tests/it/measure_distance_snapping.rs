@@ -1,10 +1,10 @@
 //! Measure Distance uses real pointer snaps in MODEL and PAPER, including viewport scale (#516).
 
-use cadcraft_engine::Session;
-use cadcraft_engine::doc::{Common, Drawing, EntityKind, Line, Space, Viewport};
-use cadcraft_engine::geom::{Vec2, Vec3};
-use cadcraft_engine::snap::mode;
-use cadcraft_ui_egui::{CadApp, Services};
+use add_cad_engine::Session;
+use add_cad_engine::doc::{Common, Drawing, EntityKind, Line, Space, Viewport};
+use add_cad_engine::geom::{Vec2, Vec3};
+use add_cad_engine::snap::mode;
+use add_cad_ui_egui::{CadApp, Services};
 use egui::{Event, Modifiers, PointerButton, Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -45,7 +45,7 @@ fn harness(paper: bool, render: bool) -> Harness<'static, CadApp> {
     session.settings.orthomode = true;
     let mut app = CadApp::new(session, Services::default());
     app.canvas.zoom_pending = false;
-    let builder = Harness::builder().with_context_setup(cadcraft_ui_egui::framework::install_headless).with_size(vec2(1600.0, 1000.0));
+    let builder = Harness::builder().with_context_setup(add_cad_ui_egui::framework::install_headless).with_size(vec2(1600.0, 1000.0));
     let builder = if render { builder.wgpu() } else { builder };
     let mut h = builder.build_ui_state(
         |ui, app: &mut CadApp| {
@@ -73,7 +73,7 @@ fn click(h: &mut Harness<'_, CadApp>, pos: Pos2) {
 }
 
 fn measure(paper: bool) {
-    let shots = std::env::var_os("CADCRAFT_MEASURE_SHOTS").map(std::path::PathBuf::from);
+    let shots = std::env::var_os("ADD_CAD_MEASURE_SHOTS").map(std::path::PathBuf::from);
     let mut h = harness(paper, shots.is_some());
     let dirty_before = h.state().session.state().unwrap().is_dirty();
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Measure Distance").click();

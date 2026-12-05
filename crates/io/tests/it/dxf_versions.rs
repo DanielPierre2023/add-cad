@@ -1,9 +1,9 @@
 //! Saving a drawing as DXF or DWG at a chosen version (2000–2018) and as binary DXF (#421).
 
-use cadcraft_color::{Color, Rgb};
-use cadcraft_doc::*;
-use cadcraft_geom::Vec3;
-use cadcraft_io::{SaveOptions, Version, read, save_version, write, write_dxf, write_with};
+use add_cad_color::{Color, Rgb};
+use add_cad_doc::*;
+use add_cad_geom::Vec3;
+use add_cad_io::{SaveOptions, Version, read, save_version, write, write_dxf, write_with};
 
 const INTL: &str = "图号 Café Ø 😀";
 
@@ -126,7 +126,7 @@ fn class_records_follow_the_version() {
     }
 }
 
-/// R2000 ASCII is the R2000 DXF CADCraft always wrote, tag for tag; only the text is in the
+/// R2000 ASCII is the R2000 DXF ADD CAD always wrote, tag for tag; only the text is in the
 /// code page instead of all `\U+` escapes.
 #[test]
 fn r2000_ascii_is_unchanged() {
@@ -138,7 +138,7 @@ fn r2000_ascii_is_unchanged() {
 }
 
 /// Without a version asked for: 2018 for a new drawing, otherwise the file's own version (the
-/// nearest one CADCraft writes for older or newer files).
+/// nearest one ADD CAD writes for older or newer files).
 #[test]
 fn default_version_is_the_drawings_own() {
     let d = sample();
@@ -163,7 +163,7 @@ fn binary_is_for_dxf_only() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn dwg_at_every_version_reads_back() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let d = sample();
     for v in Version::ALL {
         let dwg = write_with(&d, "x.dwg", &opts(v, false)).unwrap();
@@ -187,7 +187,7 @@ fn dwg_at_every_version_reads_back() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn dwg_default_is_at_least_2004() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let from_r2000 = read(write_dxf(&sample()).as_bytes(), "x.dxf").unwrap();
     assert_eq!(craft_dwg::version(&write(&from_r2000, "x.dwg").unwrap()).as_deref(), Some("AC1018"));
     assert_eq!(craft_dwg::version(&write(&sample(), "x.dwg").unwrap()).as_deref(), Some("AC1032"));

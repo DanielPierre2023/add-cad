@@ -1,0 +1,34 @@
+[package]
+name = "add-cad-cli"
+description = "ADD CAD command-line tool: info, convert, run scripts, export, commands, MCP server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "add_cad_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "add-cad-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+add-cad-engine = { workspace = true }
+add-cad-io = { workspace = true }
+add-cad-mcp = { workspace = true }
+add-cad-render = { workspace = true }
+clap = { workspace = true }
+same-file = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# Shell completions and man pages (examples/man-and-completions.rs, for the Linux packages); not
+# in the binary.
+clap_complete = { workspace = true }
+clap_mangen = { workspace = true }

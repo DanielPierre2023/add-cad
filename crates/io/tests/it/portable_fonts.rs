@@ -1,8 +1,8 @@
 //! Portable fonts: a drawing saved with them gets the Windows font for each Linux font in its
-//! STYLE table, keeps its own in CADCraft xdata, and reopens with it, from DXF and DWG.
+//! STYLE table, keeps its own in ADD CAD xdata, and reopens with it, from DXF and DWG.
 
-use cadcraft_doc::{Drawing, TextStyle};
-use cadcraft_io::{read, read_dxf, write, write_dxf};
+use add_cad_doc::{Drawing, TextStyle};
+use add_cad_io::{read, read_dxf, write, write_dxf};
 
 fn drawing(portable_fonts: bool) -> Drawing {
     let mut d = Drawing { portable_fonts, ..Drawing::new_metric() };
@@ -35,7 +35,7 @@ fn style_files(dxf: &str) -> Vec<(String, String)> {
 
 #[test]
 fn styles_get_windows_fonts_and_reopen_with_their_own() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let d = drawing(true);
     let dxf = write_dxf(&d);
     let files = style_files(&dxf);

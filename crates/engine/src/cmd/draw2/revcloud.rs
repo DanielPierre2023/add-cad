@@ -2,7 +2,7 @@ use super::{
     Accept, Chain, Circle, Ellipse, EntityKind, Handle, Input, Interactive, Line, MAX_GEN, PolyVertex, Polyline, Prompt, Result, Session, Step,
     Value, Vec2, added, bad, bool_or, curves, lwpoly, number, other, point_param, points_param, rect_vertices, shoelace, str_param,
 };
-use cadcraft_doc::RawTag;
+use add_cad_doc::RawTag;
 
 // =====================================================================================
 // REVCLOUD
@@ -21,7 +21,7 @@ fn default_arc_len(s: &Session) -> f64 {
     d.map(|d| d.header.f64("REVCLOUDARCLEN", if metric { 15.0 } else { 0.5 })).unwrap_or(0.5).max(1e-6)
 }
 
-/// Maximum arc length remembered between REVCLOUD runs (CADCraft-only state, not an AutoCAD variable); never below `min`.
+/// Maximum arc length remembered between REVCLOUD runs (ADD CAD-only state, not an AutoCAD variable); never below `min`.
 fn default_max_arc_len(s: &Session, min: f64) -> f64 {
     s.doc().ok().map_or(min, |d| d.header.f64("CADCRAFT_REVCLOUDMAXARCLEN", min)).max(min)
 }
@@ -60,7 +60,7 @@ pub(crate) fn cloud_vertices(boundary: &[Vec2], arc_len: f64, per_edge: bool, re
         }
     } else {
         let chain = Chain {
-            segs: (0..n).filter_map(|i| Some(cadcraft_geom::Segment::Line(Line::new(*pts.get(i)?, *pts.get((i + 1) % n)?)))).collect(),
+            segs: (0..n).filter_map(|i| Some(add_cad_geom::Segment::Line(Line::new(*pts.get(i)?, *pts.get((i + 1) % n)?)))).collect(),
             closed: true,
         };
         let k = ((perim / arc_len).round() as usize).clamp(3, MAX_GEN);

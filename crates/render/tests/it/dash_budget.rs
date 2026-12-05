@@ -3,9 +3,9 @@
 //! the point budget (`MAX_DISPLAY_POINTS`) never stops the build: each line used to cost two
 //! million steps. The build's dash budget lays a few dozen out and draws the rest continuous.
 
-use cadcraft_doc::{Common, DashElement, Drawing, EntityKind, Handle, Line, Linetype, Space};
-use cadcraft_geom::Vec3;
-use cadcraft_render::{DisplayList, Options, build_plot};
+use add_cad_doc::{Common, DashElement, Drawing, EntityKind, Handle, Line, Linetype, Space};
+use add_cad_geom::Vec3;
+use add_cad_render::{DisplayList, Options, build_plot};
 
 const LINES: usize = 1000;
 

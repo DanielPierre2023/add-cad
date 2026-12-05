@@ -161,7 +161,7 @@ impl Default for Settings {
             zoomfactor: 60,
             measureinit: false,
             view_layer_snapshot: true,
-            layer_state_mask: cadcraft_doc::LayerState::ALL,
+            layer_state_mask: add_cad_doc::LayerState::ALL,
             dynmode: true,
             dyndigrip: 31,
             dyndivis: 1,

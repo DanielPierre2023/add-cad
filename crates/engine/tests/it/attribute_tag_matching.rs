@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use cadcraft_doc::{Attrib, EntityKind, Handle};
-use cadcraft_engine::Session;
+use add_cad_doc::{Attrib, EntityKind, Handle};
+use add_cad_engine::Session;
 use serde_json::json;
 
 /// Block B with definition T and a reference to it carrying T = "v"; with `n` > 0 the block gets

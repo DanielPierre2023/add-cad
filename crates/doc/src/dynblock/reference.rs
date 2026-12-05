@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use cadcraft_geom::Vec3;
+use add_cad_geom::Vec3;
 use serde::Serialize;
 
 use super::{ActionKind, DynamicBlock, ParameterKind, dynamic_block};
@@ -53,7 +53,7 @@ pub struct CustomProperty {
     /// The values it may be set to, when it is a choice (visibility states, lookup values, a
     /// distance's list).
     pub choices: Vec<String>,
-    /// CADCraft can change it ([`super::set_property`]): a visibility state, a distance, an angle,
+    /// ADD CAD can change it ([`super::set_property`]): a visibility state, a distance, an angle,
     /// a position, a flip state, or a lookup whose tables set only those.
     pub editable: bool,
 }

@@ -65,7 +65,7 @@ pub(super) fn dim_xdata(w: &mut W, dm: &Dimension, cx: &Ctx) {
 /// dimension line's (`base`), in degrees.
 pub(super) fn oblique_52(w: &mut W, dm: &Dimension, base: f64) {
     if let Some(a) = dm.marks.oblique.filter(|a| a.is_finite()) {
-        w.f(52, cadcraft_geom::norm_angle(a - base).to_degrees());
+        w.f(52, add_cad_geom::norm_angle(a - base).to_degrees());
     }
 }
 
@@ -135,7 +135,7 @@ pub(super) fn layer_and_props(w: &mut W, c: &Common, base: Option<&Common>) {
         Color::ByLayer if write(true, |b| b.color == Color::ByLayer) => w.i(62, 256),
         Color::ByLayer => {}
         Color::True(rgb) => {
-            w.i(62, i64::from(cadcraft_color::nearest_aci(rgb)));
+            w.i(62, i64::from(add_cad_color::nearest_aci(rgb)));
             w.i(420, i64::from(rgb.to_u32()));
         }
         c => w.i(62, i64::from(c.to_aci())),
@@ -148,8 +148,8 @@ pub(super) fn layer_and_props(w: &mut W, c: &Common, base: Option<&Common>) {
 /// The properties attribute `a` of block reference `e` is drawn with: its own, else its
 /// definition's, from the block's definitions by tag `defs`; an attribute defined on layer 0 is on
 /// the reference's layer. Also the definition's properties.
-pub(super) fn attrib_common(e: &Entity, defs: &std::collections::BTreeMap<cadcraft_doc::TagKey<'_>, &Entity>, a: &Attrib) -> (Common, Common) {
-    let def = defs.get(&cadcraft_doc::TagKey(&a.tag));
+pub(super) fn attrib_common(e: &Entity, defs: &std::collections::BTreeMap<add_cad_doc::TagKey<'_>, &Entity>, a: &Attrib) -> (Common, Common) {
+    let def = defs.get(&add_cad_doc::TagKey(&a.tag));
     let base = def.map(|de| de.common.clone()).unwrap_or_default();
     let mut c = a.props.over(&base);
     if c.layer == "0" {
@@ -203,11 +203,11 @@ fn attrib_flags(a: &Attrib) -> i64 {
 /// from DWG as is (it recomputes it only for DXF): writing the alignment point there drew centred
 /// and right-aligned text from the wrong end in AutoCAD (#1050).
 ///
-/// The stored point is kept when it is close to where CADCraft's font puts the baseline start:
+/// The stored point is kept when it is close to where ADD CAD's font puts the baseline start:
 /// then it is AutoCAD's own (exact for its fonts). It is replaced when it is clearly stale: the
 /// alignment point itself (text made here) or a text whose length changed since. Close means
 /// along the baseline within a tenth of the text's width plus half its height (AutoCAD's fonts,
-/// or the ones CADCraft substitutes for them, differ most in width, and most on short texts) and
+/// or the ones ADD CAD substitutes for them, differ most in width, and most on short texts) and
 /// across it within a fifth of its height: Left Middle and Left Bottom text made here, whose
 /// alignment point is only half or a third of a height from the baseline start, must not pass
 /// for AutoCAD's.
@@ -224,7 +224,7 @@ fn text_insert(d: &Drawing, t: &Text) -> Vec3 {
         let width = t.align_pt.map_or(0.0, |a| 2.0 * a.xy().dist(computed.xy()));
         off.len() <= 0.1 * width + 0.5 * h
     } else {
-        let width = cadcraft_fonts::line_width(&t.value, h, t.width_factor.abs());
+        let width = add_cad_fonts::line_width(&t.value, h, t.width_factor.abs());
         off.x.abs() <= 0.1 * width + 0.5 * h && off.y.abs() <= 0.2 * h
     };
     if close { t.insert } else { computed }
@@ -234,8 +234,8 @@ fn computed_text_insert(d: &Drawing, t: &Text) -> Vec3 {
     let justified = !matches!((t.halign, t.valign), (HAlign::Left, VAlign::Baseline) | (HAlign::Aligned | HAlign::Fit, _));
     let Some(a) = t.align_pt.filter(|_| justified) else { return t.insert };
     let ts = d.text_style(&t.style).cloned().unwrap_or_default();
-    let (h, v) = cadcraft_render::text_align(t.halign, t.valign);
-    let p = cadcraft_fonts::TextParams {
+    let (h, v) = add_cad_render::text_align(t.halign, t.valign);
+    let p = add_cad_fonts::TextParams {
         insert: t.insert.xy(),
         align_pt: Some(a.xy()),
         height: t.height,
@@ -247,7 +247,7 @@ fn computed_text_insert(d: &Drawing, t: &Text) -> Vec3 {
         backwards: ts.backwards,
         upside_down: ts.upside_down,
     };
-    let q = cadcraft_fonts::baseline_start(&cadcraft_fonts::TextFont::resolve(&ts.font), &t.value, &p);
+    let q = add_cad_fonts::baseline_start(&add_cad_fonts::TextFont::resolve(&ts.font), &t.value, &p);
     // Justification recalculates the baseline in XY; group 10 keeps its own elevation.
     if q.is_finite() { Vec3::new(q.x, q.y, t.insert.z) } else { t.insert }
 }
@@ -280,7 +280,7 @@ pub(super) fn text_tags(
     t: &Text,
     attrib: Option<(&Attrib, Version)>,
     attdef_prompt: Option<&str>,
-    source: (cadcraft_doc::Handle, usize),
+    source: (add_cad_doc::Handle, usize),
 ) {
     let fitted;
     let t = if matches!(t.halign, HAlign::Aligned | HAlign::Fit) {
@@ -308,7 +308,7 @@ pub(super) fn text_tags(
                 }
             }
         } else {
-            resolved = cadcraft_render::fitted_text_entity(d, t, &t.value);
+            resolved = add_cad_render::fitted_text_entity(d, t, &t.value);
         }
         fitted = resolved;
         &fitted

@@ -90,7 +90,7 @@ fn dim_header_vars(w: &mut W, d: &Drawing) {
         fields.extend(d.dim_overrides());
     }
     let none = |_: &str| None;
-    for (var, field) in cadcraft_doc::DIMVARS {
+    for (var, field) in add_cad_doc::DIMVARS {
         if *var == "DIMSCALE" {
             continue;
         }
@@ -177,7 +177,7 @@ pub(super) fn header_vars(w: &mut W, d: &Drawing) {
     dim_header_vars(w, d);
 }
 
-/// `$DWGCODEPAGE`: before 2007 the code page read from the file when CADCraft knows it, in which
+/// `$DWGCODEPAGE`: before 2007 the code page read from the file when ADD CAD knows it, in which
 /// a saved file's text is written (characters outside it as `\U+XXXX` escapes); otherwise, and
 /// from 2007 (UTF-8 text), `ANSI_1252`.
 pub(crate) fn code_page(d: &Drawing, version: Version) -> String {

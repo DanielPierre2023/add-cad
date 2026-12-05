@@ -3,14 +3,14 @@ use super::{Color, Ctx, Drawing, Entity, Ink, Lineweight, ink};
 
 /// An object's colour, lineweight (mm), linetype, linetype scale, visibility, the transparency
 /// of the layer it is drawn on (for ByLayer, see [`transparency`]) and its locked-layer fade.
-type Resolved = (Ink, f32, Option<cadcraft_doc::Linetype>, f64, bool, u8, u8);
+type Resolved = (Ink, f32, Option<add_cad_doc::Linetype>, f64, bool, u8, u8);
 
 pub(crate) fn resolve(ctx: &Ctx, e: &Entity, plotting: bool) -> Resolved {
     resolve_common(ctx, &e.common, plotting)
 }
 
 /// [`resolve`] for an object's properties `c`.
-pub(crate) fn resolve_common(ctx: &Ctx, c: &cadcraft_doc::Common, plotting: bool) -> Resolved {
+pub(crate) fn resolve_common(ctx: &Ctx, c: &add_cad_doc::Common, plotting: bool) -> Resolved {
     let d = ctx.d;
     // Layer "0" inside a block takes the insert's layer.
     let layer_name = if c.layer == "0" { ctx.block_layer.as_deref().unwrap_or("0") } else { c.layer.as_str() };
@@ -40,7 +40,7 @@ pub(crate) fn resolve_common(ctx: &Ctx, c: &cadcraft_doc::Common, plotting: bool
 
 /// The fade (percent, 0..=90) of an object on `layer`: LAYLOCKFADECTL when the layer is locked
 /// (0 or negative: no fade); plots never fade. Only [`Options::on_screen`] builds apply it.
-fn lock_fade(d: &Drawing, layer: Option<&cadcraft_doc::Layer>, plotting: bool) -> u8 {
+fn lock_fade(d: &Drawing, layer: Option<&add_cad_doc::Layer>, plotting: bool) -> u8 {
     if plotting || !layer.is_some_and(|l| l.locked) {
         return 0;
     }
@@ -51,11 +51,11 @@ fn lock_fade(d: &Drawing, layer: Option<&cadcraft_doc::Layer>, plotting: bool) -
 /// layer's `layer` when ByLayer (layer 0 inside a block: the block reference's layer, as
 /// [`resolve_common`] finds it), the block reference's `block` when ByBlock (opaque outside
 /// blocks).
-pub(crate) fn transparency(t: cadcraft_doc::Transparency, layer: u8, block: u8) -> u8 {
+pub(crate) fn transparency(t: add_cad_doc::Transparency, layer: u8, block: u8) -> u8 {
     let t = match t {
-        cadcraft_doc::Transparency::Percent(p) => p,
-        cadcraft_doc::Transparency::ByBlock => block,
-        cadcraft_doc::Transparency::ByLayer => layer,
+        add_cad_doc::Transparency::Percent(p) => p,
+        add_cad_doc::Transparency::ByBlock => block,
+        add_cad_doc::Transparency::ByLayer => layer,
     };
     t.min(MAX_TRANSPARENCY)
 }

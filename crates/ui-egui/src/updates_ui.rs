@@ -58,7 +58,7 @@ pub fn tick(app: &mut CadApp, ctx: &egui::Context) {
     }
     rt.updater.tick(ctx);
     let outcome = match rt.updater.status() {
-        Status::UpToDate => Some(crate::tl!("CADCraft is up to date.")),
+        Status::UpToDate => Some(crate::tl!("ADD CAD is up to date.")),
         Status::Failed(_) => Some(crate::tl!("Could not check for updates.")),
         _ => None,
     };
@@ -150,7 +150,7 @@ mod tests {
     /// the choice is kept in the profile and set through the OPTIONS JSON form.
     #[test]
     fn the_startup_check_can_be_turned_off() {
-        let mut app = CadApp::new(cadcraft_engine::Session::new(), crate::Services::default());
+        let mut app = CadApp::new(add_cad_engine::Session::new(), crate::Services::default());
         assert!(!checks_at_start(&app), "tests and the web never check");
         app.enable_update_check();
         assert!(checks_at_start(&app), "on by default");
@@ -160,7 +160,7 @@ mod tests {
         assert!(app.run("options", serde_json::json!({ "checkUpdatesAtStart": "no" })).is_err());
         // Kept across restarts.
         let profile = app.profile_json();
-        let mut next = CadApp::new(cadcraft_engine::Session::new(), crate::Services::default());
+        let mut next = CadApp::new(add_cad_engine::Session::new(), crate::Services::default());
         next.enable_update_check();
         next.load_profile(&profile);
         assert!(!checks_at_start(&next));

@@ -1,6 +1,6 @@
-use cadcraft_color::Color;
-use cadcraft_doc::*;
-use cadcraft_geom::{PolyVertex, Vec2, Vec3};
+use add_cad_color::Color;
+use add_cad_doc::*;
+use add_cad_geom::{PolyVertex, Vec2, Vec3};
 
 use crate::*;
 
@@ -75,7 +75,7 @@ fn sample() -> Drawing {
     d.add(
         &Space::Model,
         c("0"),
-        EntityKind::Spline(cadcraft_geom::Spline::from_fit_points(&[Vec2::ZERO, Vec2::new(1.0, 2.0), Vec2::new(3.0, 1.0), Vec2::new(4.0, 3.0)])),
+        EntityKind::Spline(add_cad_geom::Spline::from_fit_points(&[Vec2::ZERO, Vec2::new(1.0, 2.0), Vec2::new(3.0, 1.0), Vec2::new(4.0, 3.0)])),
     )
     .unwrap();
     d.add(
@@ -487,7 +487,7 @@ fn many_layouts_naming_many_ucss_read_and_save_quickly() {
 /// what scanning the UCSs finds, also when a name's first UCS has another frame.
 #[test]
 fn a_layouts_named_ucs_is_the_first_of_its_name_with_its_frame() {
-    use cadcraft_geom::Vec3;
+    use add_cad_geom::Vec3;
     let ucs = |name: &str, x: f64| Ucs {
         name: name.into(),
         origin: Vec3::new(x, 0.0, 0.0),
@@ -556,7 +556,7 @@ fn hostile_dxf_does_not_panic() {
         "0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n42\n5\n20\n1\n0\nENDSEC\n0\nEOF\n",
     ] {
         if let Ok(d) = read(t.as_bytes(), "x.dxf") {
-            let _ = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default());
+            let _ = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default());
             let _ = d.extents(&Space::Model);
         }
     }
@@ -622,7 +622,7 @@ fn view_box(svg: &str) -> String {
 
 #[test]
 fn image_export_frames_window() {
-    use cadcraft_geom::Bounds2;
+    use add_cad_geom::Bounds2;
     let d = sample();
     let win = Bounds2::new(Vec2::new(1.0, 2.0), Vec2::new(31.0, 22.0));
     // SVG: the viewBox is exactly the window (no margin); the default still fits the extents.
@@ -631,14 +631,14 @@ fn image_export_frames_window() {
     assert_eq!(view_box(&framed), "0 0 30.000000 20.000000");
     assert_ne!(view_box(&framed), view_box(&plain));
     assert_eq!(plain, String::from_utf8(write_framed(&d, "a.svg", None).unwrap()).unwrap());
-    let ext = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default()).bounds;
+    let ext = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default()).bounds;
     let m = ext.width().max(ext.height()) * 0.02;
     assert_eq!(view_box(&plain), format!("0 0 {:.6} {:.6}", ext.width() + 2.0 * m, ext.height() + 2.0 * m));
     // PNG: the window fills the 3:2 image exactly, centred.
     let v = png_view(&ext, 2400, 1600, Some(win));
     assert_eq!(v.center, Vec2::new(16.0, 12.0));
     assert!((v.scale - 80.0).abs() < 1e-9);
-    assert_eq!(png_view(&ext, 2400, 1600, None), cadcraft_render::raster::View::fit(&ext, 2400, 1600, 0.05));
+    assert_eq!(png_view(&ext, 2400, 1600, None), add_cad_render::raster::View::fit(&ext, 2400, 1600, 0.05));
     let png_framed = write_framed(&d, "a.png", Some(win)).unwrap();
     assert_eq!(&png_framed[1..4], b"PNG");
     assert_ne!(png_framed, write(&d, "a.png").unwrap());
@@ -652,7 +652,7 @@ fn image_export_frames_window() {
 
 #[test]
 fn hostile_export_window_is_an_error() {
-    use cadcraft_geom::Bounds2;
+    use add_cad_geom::Bounds2;
     let d = sample();
     let raw = |x0: f64, y0: f64, x1: f64, y1: f64| Bounds2 { min: Vec2::new(x0, y0), max: Vec2::new(x1, y1) };
     let bad = [
@@ -813,18 +813,18 @@ fn dxf_keeps_the_view_the_drawing_was_saved_at() {
 
     // That fit covers the width as well: a wide, flat drawing opened on its height alone would
     // show a sliver of it, and a drawing with no height at all would have no view.
-    let mut wide = cadcraft_doc::Drawing::new_metric();
+    let mut wide = add_cad_doc::Drawing::new_metric();
     for (a, b) in [([0.0, 0.0], [100.0, 10.0]), ([0.0, 10.0], [100.0, 10.0])] {
-        let line = cadcraft_doc::Line { a: Vec3::new(a[0], a[1], 0.0), b: Vec3::new(b[0], b[1], 0.0) };
-        wide.add(&Space::Model, cadcraft_doc::Common::default(), EntityKind::Line(line)).unwrap();
+        let line = add_cad_doc::Line { a: Vec3::new(a[0], a[1], 0.0), b: Vec3::new(b[0], b[1], 0.0) };
+        wide.add(&Space::Model, add_cad_doc::Common::default(), EntityKind::Line(line)).unwrap();
     }
     let back = read_dxf(write_dxf(&wide).as_bytes()).unwrap();
     let (_, height) = back.header.saved_view().unwrap();
     assert!(height > 60.0, "a 100 x 10 drawing needs more than its height: {height}");
 
-    let mut flat = cadcraft_doc::Drawing::new_metric();
-    let line = cadcraft_doc::Line { a: Vec3::ZERO, b: Vec3::new(100.0, 0.0, 0.0) };
-    flat.add(&Space::Model, cadcraft_doc::Common::default(), EntityKind::Line(line)).unwrap();
+    let mut flat = add_cad_doc::Drawing::new_metric();
+    let line = add_cad_doc::Line { a: Vec3::ZERO, b: Vec3::new(100.0, 0.0, 0.0) };
+    flat.add(&Space::Model, add_cad_doc::Common::default(), EntityKind::Line(line)).unwrap();
     let back = read_dxf(write_dxf(&flat).as_bytes()).unwrap();
     let (_, height) = back.header.saved_view().unwrap();
     assert!(height > 60.0, "a horizontal line needs a view with width in it: {height}");
@@ -934,7 +934,7 @@ fn a_viewport_record_with_a_bad_tile_still_gives_its_view() {
 #[test]
 fn dxf_roundtrips_page_setup() {
     let mut d = sample();
-    let a3 = cadcraft_render::paper_size("A3").unwrap();
+    let a3 = add_cad_render::paper_size("A3").unwrap();
     {
         let p = &mut d.layouts[0].page;
         p.paper = a3.name.into();
@@ -1015,7 +1015,7 @@ fn a_files_own_paper_groups_are_written_back() {
         }
         lines.join("\n")
     };
-    // (media, groups as the program wrote them, portrait size and landscape CADCraft reads)
+    // (media, groups as the program wrote them, portrait size and landscape ADD CAD reads)
     let cases = [
         ("ISO full bleed A3 (420.00 x 297.00 MM)", (420.0, 297.0, 0), (297.0, 420.0, true)),
         ("ISO A4 (297.00 x 210.00 MM)", (210.0, 297.0, 1), (210.0, 297.0, true)),
@@ -1035,7 +1035,7 @@ fn a_files_own_paper_groups_are_written_back() {
         let r = read(&dwg, "t.dwg").unwrap();
         assert_eq!(plot_paper_groups(&write_dxf(&r), "Layout1"), groups, "{media} {groups:?} DWG read and saved again");
     }
-    // Turned in CADCraft after reading: the stored groups no longer apply.
+    // Turned in ADD CAD after reading: the stored groups no longer apply.
     let mut d = sample();
     d.layouts[0].page.paper = "ISO full bleed A3 (420.00 x 297.00 MM)".into();
     let mut r = read_dxf(set(&write_dxf(&d), (420.0, 297.0, 0)).as_bytes()).unwrap();
@@ -1445,10 +1445,10 @@ fn viewport_layer_colors_roundtrip() {
             twist: 0.0,
         })
     };
-    let colors = vec![("Walls".to_string(), Color::Index(5)), ("A B".to_string(), Color::True(cadcraft_color::Rgb(255, 128, 0)))];
+    let colors = vec![("Walls".to_string(), Color::Index(5)), ("A B".to_string(), Color::True(add_cad_color::Rgb(255, 128, 0)))];
     d.add(&paper, Common::default(), vp(2, Vec::new(), colors.clone())).unwrap();
     d.add(&paper, Common::default(), vp(3, Vec::new(), Vec::new())).unwrap();
-    // Frozen layers and colour overrides share one CADCraft xdata group.
+    // Frozen layers and colour overrides share one ADD CAD xdata group.
     d.add(&paper, Common::default(), vp(4, vec!["Walls".into()], colors.clone())).unwrap();
     let back = roundtrip(&d);
     let found: Vec<(u32, Vec<String>, Vec<(String, Color)>)> = back
@@ -1551,8 +1551,8 @@ fn user_block_arrowheads_are_referenced_not_regenerated() {
     assert_eq!(back.blocks.len(), d.blocks.len());
 }
 
-/// Every standard arrowhead CADCraft generates reads back as its own geometry, through DXF and
-/// DWG, so reopening a drawing CADCraft wrote never turns them into user blocks.
+/// Every standard arrowhead ADD CAD generates reads back as its own geometry, through DXF and
+/// DWG, so reopening a drawing ADD CAD wrote never turns them into user blocks.
 #[test]
 fn generated_arrowhead_blocks_are_not_kept_as_user_blocks() {
     let mut d = Drawing::new_metric();
@@ -1560,7 +1560,7 @@ fn generated_arrowhead_blocks_are_not_kept_as_user_blocks() {
         d.dim_styles.push(DimStyle { name: format!("S{i}"), arrow_block: (*name).into(), ..DimStyle::default() });
     }
     let dxf = write_dxf(&d);
-    for (_, name) in crate::dxf_ext::ARROWS.iter().filter(|(k, _)| *k != cadcraft_render::Arrowhead::ClosedFilled) {
+    for (_, name) in crate::dxf_ext::ARROWS.iter().filter(|(k, _)| *k != add_cad_render::Arrowhead::ClosedFilled) {
         assert!(dxf.contains(&format!("\r\n{name}\r\n")), "{name} is written");
     }
     let dwg = craft_dwg::dxf_to_dwg(dxf.as_bytes()).unwrap();
@@ -1572,8 +1572,8 @@ fn generated_arrowhead_blocks_are_not_kept_as_user_blocks() {
 }
 
 /// A file's own arrowhead block with a standard name (AutoCAD's `_Dot` is a closed polyline
-/// with width, not CADCraft's disc of solids) is kept when only a dimension style names it, and
-/// saved as it was, through DXF and DWG, instead of being replaced by CADCraft's geometry.
+/// with width, not ADD CAD's disc of solids) is kept when only a dimension style names it, and
+/// saved as it was, through DXF and DWG, instead of being replaced by ADD CAD's geometry.
 #[test]
 fn file_arrowhead_blocks_with_standard_names_are_kept() {
     let mut d = Drawing::new_metric();
@@ -1602,7 +1602,7 @@ fn file_arrowhead_blocks_with_standard_names_are_kept() {
             assert_eq!(kinds(&back, name), kinds(&d, name), "{what}: {name}");
         }
         let again = write_dxf(&back);
-        assert!(!again.contains("\nSOLID\r"), "{what}: no arrowhead geometry of CADCraft's is written");
+        assert!(!again.contains("\nSOLID\r"), "{what}: no arrowhead geometry of ADD CAD's is written");
         assert_eq!(kinds(&roundtrip(&back), "_Dot"), kinds(&d, "_Dot"), "{what}: a second save keeps it too");
     }
 }
@@ -1715,22 +1715,22 @@ fn oversized_dwg_and_dxf_are_rejected_early() {
 }
 
 #[test]
-fn shared_dwg_diagnostics_keep_cadcraft_vocabulary() {
+fn shared_dwg_diagnostics_keep_add_cad_vocabulary() {
     assert_eq!(
-        cadcraft_dwg_message("DWG: the file is 0.1 MB, larger than the 0.1 MB accepted by this bridge"),
-        "DWG: the file is 0.1 MB, larger than the 0.1 MB CADCraft opens"
+        add_cad_dwg_message("DWG: the file is 0.1 MB, larger than the 0.1 MB accepted by this bridge"),
+        "DWG: the file is 0.1 MB, larger than the 0.1 MB ADD CAD opens"
     );
     assert_eq!(
-        cadcraft_dwg_message("DWG: 2 objects of types this bridge can't preserve were left out (FOO × 2)"),
-        "DWG: 2 objects of types CADCraft doesn't keep were left out (FOO × 2)"
+        add_cad_dwg_message("DWG: 2 objects of types this bridge can't preserve were left out (FOO × 2)"),
+        "DWG: 2 objects of types ADD CAD doesn't keep were left out (FOO × 2)"
     );
     assert_eq!(
-        cadcraft_dwg_message("DWG version `AC1015` can't be written (this bridge writes AC1018+)"),
-        "DWG version `AC1015` can't be written (CADCraft writes AC1018+)"
+        add_cad_dwg_message("DWG version `AC1015` can't be written (this bridge writes AC1018+)"),
+        "DWG version `AC1015` can't be written (ADD CAD writes AC1018+)"
     );
     assert_eq!(
-        cadcraft_dwg_message("DXF: the input is 1024 MB, larger than the 1024 MB accepted for DWG conversion"),
-        "DXF: the input is 1024 MB, larger than the 1024 MB CADCraft converts to DWG"
+        add_cad_dwg_message("DXF: the input is 1024 MB, larger than the 1024 MB accepted for DWG conversion"),
+        "DXF: the input is 1024 MB, larger than the 1024 MB ADD CAD converts to DWG"
     );
 }
 
@@ -1770,7 +1770,7 @@ fn damaged_dwg_opens_partially_and_says_what_it_left_out() {
     assert!(partial > 0, "no damaged copy read partially");
 }
 
-/// A dimension's standard DIMASSOC objects carry the same associations as CADCraft's xdata, so
+/// A dimension's standard DIMASSOC objects carry the same associations as ADD CAD's xdata, so
 /// a file from another writer (xdata stripped) still follows its geometry: a linear dimension's
 /// two origins, a polyline's vertex named by its segment (#1049), and since #1651 a radial
 /// dimension's circle, whose centre comes back as a `Center` link and its rim point as
@@ -1825,7 +1825,7 @@ fn dimension_associativity_roundtrips() {
     assert_eq!(back.model.len(), d.model.len());
     assert!(back.layouts.iter().all(|l| l.entities.is_empty()));
 
-    // Without CADCraft's xdata (a file from another writer), the standard DIMASSOC objects
+    // Without ADD CAD's xdata (a file from another writer), the standard DIMASSOC objects
     // still give the extension-line links.
     let tags = craft_dxf::parse(text.as_bytes()).unwrap();
     let mut stripped = Vec::new();
@@ -1930,7 +1930,7 @@ fn polyline_vertex_dimensions_round_trip_by_segment() {
         .collect();
     assert_eq!(refs, [(13, 2, 1), (1, 2, 3)]);
 
-    // Without CADCraft's xdata and with the reference points at 0,0 (as AutoCAD writes them),
+    // Without ADD CAD's xdata and with the reference points at 0,0 (as AutoCAD writes them),
     // the segments still give the vertices.
     let mut stripped = Vec::new();
     let mut skipping = false;
@@ -2041,7 +2041,7 @@ fn layer_states_roundtrip_next_to_constraints() {
     let (constraints, _) = parametric_sample(&mut d);
     d.layers.push(Layer {
         name: "Wände".into(),
-        color: Color::True(cadcraft_color::Rgb(200, 10, 40)),
+        color: Color::True(add_cad_color::Rgb(200, 10, 40)),
         transparency: 30,
         description: "walls \\ hidden".into(),
         ..Layer::default()
@@ -2053,7 +2053,7 @@ fn layer_states_roundtrip_next_to_constraints() {
     }
     d.layer_states.push(LayerState::new("All off", off, ""));
     let text = write_dxf(&d);
-    // AutoCAD's dictionary holds both states; CADCraft's record isn't needed.
+    // AutoCAD's dictionary holds both states; ADD CAD's record isn't needed.
     assert!(text.contains("ACAD_LAYERSTATES") && !text.contains("CADCRAFT_LAYERSTATES"));
     let back = read_dxf(text.as_bytes()).unwrap();
     assert_eq!(back.layer_states, d.layer_states);
@@ -2264,7 +2264,7 @@ fn imported_two_point_text_sample() -> Drawing {
         }
         let number = |code| record.iter().find(|t| t.code == code).map(|t| t.str().parse::<f64>().unwrap()).unwrap_or(0.0);
         let distance = Vec2::new(number(10), number(20)).dist(Vec2::new(number(11), number(21)));
-        let width = cadcraft_fonts::shape_stroke("SYNTHETIC", 2.5, 1.0, 0.0).width;
+        let width = add_cad_fonts::shape_stroke("SYNTHETIC", 2.5, 1.0, 0.0).width;
         let aligned = number(72) == 3.0;
         let code = if aligned { 40 } else { 41 };
         let dimension = if aligned { 2.5 } else { 1.0 } * distance / width * 1.15;
@@ -2290,8 +2290,7 @@ fn check_two_point_save(d: &Drawing, name: &str, recompute: bool, rotation: bool
             assert!((text.rotation - text.insert.xy().angle_to(text.align_pt.unwrap().xy())).abs() < 1e-10, "{name}: {text:?}");
         }
         if recompute {
-            let width =
-                cadcraft_fonts::shape_stroke_dir(&original.value, original.height, original.width_factor, original.oblique, Some(false)).width;
+            let width = add_cad_fonts::shape_stroke_dir(&original.value, original.height, original.width_factor, original.oblique, Some(false)).width;
             let scale = original.insert.xy().dist(original.align_pt.unwrap().xy()) / width;
             let (height, factor) = if original.halign == HAlign::Aligned {
                 (original.height * scale, original.width_factor)
@@ -2332,7 +2331,7 @@ fn two_point_imported_rotation_follows_points() {
     }
 }
 
-fn transform_two_point_sample(d: &mut Drawing, matrix: cadcraft_geom::Mat3) {
+fn transform_two_point_sample(d: &mut Drawing, matrix: add_cad_geom::Mat3) {
     // Transform the reference itself so attached attributes follow the production path.
     for handle in d.model.handles() {
         d.model.modify(handle, |entity| entity.kind.transform(&matrix));
@@ -2342,7 +2341,7 @@ fn transform_two_point_sample(d: &mut Drawing, matrix: cadcraft_geom::Mat3) {
 #[test]
 fn two_point_imported_measurements_survive_move() {
     let mut d = imported_two_point_text_sample();
-    transform_two_point_sample(&mut d, cadcraft_geom::Mat3::translate(Vec2::new(47.0, -19.0)));
+    transform_two_point_sample(&mut d, add_cad_geom::Mat3::translate(Vec2::new(47.0, -19.0)));
     for name in two_point_formats() {
         check_two_point_save(&d, name, false, true);
     }
@@ -2351,7 +2350,7 @@ fn two_point_imported_measurements_survive_move() {
 #[test]
 fn two_point_imported_measurements_survive_rotate() {
     let mut d = imported_two_point_text_sample();
-    transform_two_point_sample(&mut d, cadcraft_geom::Mat3::rotate_about(Vec2::new(7.0, -3.0), 0.73));
+    transform_two_point_sample(&mut d, add_cad_geom::Mat3::rotate_about(Vec2::new(7.0, -3.0), 0.73));
     for name in two_point_formats() {
         check_two_point_save(&d, name, false, true);
     }
@@ -2361,7 +2360,7 @@ fn two_point_imported_measurements_survive_rotate() {
 fn two_point_imported_measurements_follow_uniform_scale() {
     let mut d = imported_two_point_text_sample();
     let imported = d.clone();
-    transform_two_point_sample(&mut d, cadcraft_geom::Mat3::scale_about(Vec2::new(7.0, -3.0), 2.0));
+    transform_two_point_sample(&mut d, add_cad_geom::Mat3::scale_about(Vec2::new(7.0, -3.0), 2.0));
     for (before, scaled) in two_point_texts(&imported).into_iter().zip(two_point_texts(&d)).take(8) {
         assert!((scaled.height - before.height * 2.0).abs() < 1e-10);
         assert!((scaled.width_factor - before.width_factor).abs() < 1e-10);
@@ -2380,7 +2379,7 @@ fn two_point_changed_fit_height_recomputes_measurements() {
         let saved = read(&write(&d, name).unwrap(), name).unwrap();
         for (before, after) in two_point_texts(&d).into_iter().zip(two_point_texts(&saved)) {
             if before.halign == HAlign::Fit {
-                let expected = cadcraft_render::fitted_text_entity(&d, before, &before.value);
+                let expected = add_cad_render::fitted_text_entity(&d, before, &before.value);
                 assert!((after.width_factor / expected.width_factor - 1.0).abs() < 1e-12);
             }
         }
@@ -2436,7 +2435,7 @@ fn two_point_changed_distance_scales_aligned_and_recomputes_fit() {
                 let ratio = edited.insert.xy().dist(edited.align_pt.unwrap().xy()) / before.insert.xy().dist(before.align_pt.unwrap().xy());
                 assert!((after.height / (before.height * ratio) - 1.0).abs() < 1e-12, "{name}");
             } else {
-                let expected = cadcraft_render::fitted_text_entity(&d, edited, &edited.value);
+                let expected = add_cad_render::fitted_text_entity(&d, edited, &edited.value);
                 assert!((after.width_factor / expected.width_factor - 1.0).abs() < 1e-12, "{name}");
             }
         }
@@ -2567,7 +2566,7 @@ fn two_point_changed_style_definition_recomputes_measurements() {
     for name in two_point_formats() {
         let saved = read(&write(&d, name).unwrap(), name).unwrap();
         for (before, after) in two_point_texts(&d).into_iter().zip(two_point_texts(&saved)) {
-            let expected = cadcraft_render::fitted_text_entity(&d, before, &before.value);
+            let expected = add_cad_render::fitted_text_entity(&d, before, &before.value);
             assert!((after.height - expected.height).abs() < 1e-9, "{name}");
             assert!((after.width_factor - expected.width_factor).abs() < 1e-9, "{name}");
         }
@@ -2632,7 +2631,7 @@ fn two_point_block_layout_and_empty_default() {
         for (before, after) in d.block("Labels").unwrap().entities.iter().zip(saved.block("Labels").unwrap().entities.iter()) {
             match (&before.kind, &after.kind) {
                 (EntityKind::Text(a), EntityKind::Text(b)) => {
-                    let expected = cadcraft_render::fitted_text_entity(&d, a, &a.value);
+                    let expected = add_cad_render::fitted_text_entity(&d, a, &a.value);
                     assert!((b.height - expected.height).abs() < 1e-9);
                     assert!((b.width_factor - expected.width_factor).abs() < 1e-9);
                 }
@@ -2648,7 +2647,7 @@ fn two_point_block_layout_and_empty_default() {
         let after = &saved.layout("Layout1").unwrap().entities;
         for (a, b) in before.iter().zip(after.iter()) {
             if let (EntityKind::Text(a), EntityKind::Text(b)) = (&a.kind, &b.kind) {
-                let expected = cadcraft_render::fitted_text_entity(&d, a, &a.value);
+                let expected = add_cad_render::fitted_text_entity(&d, a, &a.value);
                 assert!((b.height - expected.height).abs() < 1e-9);
                 assert!((b.width_factor - expected.width_factor).abs() < 1e-9);
             }
@@ -2671,7 +2670,7 @@ fn two_point_nonuniform_insert_keeps_attribute_fit_in_its_stored_coordinates() {
         let saved = read(&write(&d, name).unwrap(), name).unwrap();
         let insert = saved.model.iter().find_map(|e| if let EntityKind::Insert(i) = &e.kind { Some(i) } else { None }).unwrap();
         let fit = insert.attribs.iter().find(|a| a.text.halign == HAlign::Fit).unwrap();
-        let width = cadcraft_fonts::shape_stroke_dir(&fit.text.value, fit.text.height, fit.text.width_factor, fit.text.oblique, Some(false)).width;
+        let width = add_cad_fonts::shape_stroke_dir(&fit.text.value, fit.text.height, fit.text.width_factor, fit.text.oblique, Some(false)).width;
         assert!((width - fit.text.insert.xy().dist(fit.text.align_pt.unwrap().xy())).abs() < 1e-9);
         assert!((insert.scale.x - 2.0).abs() < 1e-9 && (insert.scale.y - 0.5).abs() < 1e-9);
     }
@@ -2842,7 +2841,7 @@ fn hostile_extension_data_never_panics() {
     ];
     for t in &cases {
         if let Ok(d) = read(t.as_bytes(), "x.dxf") {
-            let _ = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default());
+            let _ = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default());
             let _ = write_dxf(&d);
         }
     }
@@ -2889,7 +2888,7 @@ fn extension_sample() -> Drawing {
 fn extension_sample_roundtrips_and_can_be_exported() {
     let d = extension_sample();
     let text = write_dxf(&d);
-    if let Ok(path) = std::env::var("CADCRAFT_DXF_OUT") {
+    if let Ok(path) = std::env::var("ADD_CAD_DXF_OUT") {
         std::fs::write(path, &text).unwrap();
     }
     let back = read_dxf(text.as_bytes()).unwrap();
@@ -2931,7 +2930,7 @@ fn dwg_roundtrip_keeps_extension_data() {
 #[test]
 fn mleader_is_written_as_multileader() {
     let mut d = Drawing::new_metric();
-    let text = cadcraft_doc::MText {
+    let text = add_cad_doc::MText {
         insert: Vec3::new(12.0, 5.0, 0.0),
         height: 2.5,
         width: 0.0,
@@ -2943,7 +2942,7 @@ fn mleader_is_written_as_multileader() {
         line_spacing_exact: false,
         columns: None,
     };
-    let m = cadcraft_doc::MLeader {
+    let m = add_cad_doc::MLeader {
         leaders: vec![vec![Vec3::new(0.0, 0.0, 0.0)]],
         landing: Vec3::new(10.0, 5.0, 0.0),
         dogleg: 2.0,
@@ -3079,8 +3078,8 @@ fn gradient_sample() -> (Drawing, Vec<Option<Gradient>>) {
     let gradients = vec![
         Some(Gradient {
             name: "LINEAR".into(),
-            color1: Color::True(cadcraft_color::Rgb(255, 0, 0)),
-            color2: Color::True(cadcraft_color::Rgb(0, 0, 255)),
+            color1: Color::True(add_cad_color::Rgb(255, 0, 0)),
+            color2: Color::True(add_cad_color::Rgb(0, 0, 255)),
             angle: 30f64.to_radians(),
             centered: false,
         }),
@@ -3130,7 +3129,7 @@ fn gradient_hatch_roundtrips_through_dxf() {
     assert_eq!(roundtrip(&back).model.iter().map(|e| &e.kind).collect::<Vec<_>>(), back.model.iter().map(|e| &e.kind).collect::<Vec<_>>());
 }
 
-/// R2000 readers and DWG conversions drop the native groups; CADCraft's xdata copy restores the
+/// R2000 readers and DWG conversions drop the native groups; ADD CAD's xdata copy restores the
 /// gradient. When native groups are present (another program may have edited them) they win.
 #[test]
 fn gradient_falls_back_to_xdata_and_native_groups_win() {
@@ -3159,7 +3158,7 @@ fn gradient_falls_back_to_xdata_and_native_groups_win() {
     let back = read_dxf(edited.as_bytes()).unwrap();
     let g = hatches(&back).into_iter().next().and_then(|h| h.gradient).unwrap();
     assert_eq!(g.name, "SPHERICAL");
-    assert_eq!(g.color1, Color::True(cadcraft_color::Rgb(0, 255, 0)));
+    assert_eq!(g.color1, Color::True(add_cad_color::Rgb(0, 255, 0)));
 }
 
 /// Issue #80: DWG saves (R2000, which has no native gradient fields) keep the gradient too.
@@ -3202,7 +3201,7 @@ fn hostile_gradient_groups_never_panic() {
                 assert!(g.angle.is_finite());
             }
         }
-        let _ = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default());
+        let _ = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default());
         let back = read_dxf(write_dxf(&d).as_bytes()).unwrap();
         assert_eq!(
             hatches(&back).into_iter().map(|h| h.gradient).collect::<Vec<_>>(),
@@ -3279,7 +3278,7 @@ fn autocad_header_dim_variables_are_not_overrides() {
     assert_eq!(back.header.str("DIMDSEP", ""), ",");
     assert!(back.header.get("DIMTXT").is_some() && back.header.get("DIMCLRD").is_some());
     assert_eq!(back.dim_overrides(), serde_json::Map::new());
-    // A variable that really differs from the style is an override. CADCraft writes the current
+    // A variable that really differs from the style is an override. ADD CAD writes the current
     // style's variables in the header too (#1051), so both copies change.
     let text = text.replacen("$DIMDEC\r\n70\r\n3\r\n", "$DIMDEC\r\n70\r\n5\r\n", 1).replacen("$DIMDEC\r\n 70\r\n3\r\n", "$DIMDEC\r\n 70\r\n5\r\n", 1);
     assert_eq!(read_dxf(text.as_bytes()).unwrap().dim_overrides().get("decimals"), Some(&serde_json::json!(5)));
@@ -3694,7 +3693,7 @@ fn hatch_spline_edge_caps_degree_like_spline() {
     let points: String = control.iter().map(|c| format!("10\n{}\n20\n{}\n", c.x, c.y)).collect();
     let close = "72\n1\n10\n12\n20\n0\n11\n0\n21\n0\n";
     // The degree-10 curve over the same controls, which is what the capped edge must produce.
-    let want = cadcraft_geom::Spline::from_control(control, 10).tessellate(1e-3);
+    let want = add_cad_geom::Spline::from_control(control, 10).tessellate(1e-3);
     let (mut lo, mut hi) = (Vec2::new(f64::MAX, f64::MAX), Vec2::new(f64::MIN, f64::MIN));
     for p in &want {
         (lo, hi) = (Vec2::new(lo.x.min(p.x), lo.y.min(p.y)), Vec2::new(hi.x.max(p.x), hi.y.max(p.y)));
@@ -3721,7 +3720,7 @@ fn mirrored_text_extrusion_keeps_its_footprint() {
     assert!(t.rotation.abs() < 1e-12, "{}", t.rotation);
     let a = t.align_pt.expect("right-justified text has an alignment point");
     assert!((a.x - 10.0).abs() < 1e-9 && (a.y - 5.0).abs() < 1e-9, "{a:?}");
-    let list = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default());
+    let list = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default());
     assert!((list.bounds.max.x - 10.0).abs() < 1e-6 && list.bounds.min.x < 9.5, "drawn left of (10,5): {:?}", list.bounds);
 }
 
@@ -3736,7 +3735,7 @@ fn mirrored_mtext_extrusion_keeps_its_footprint() {
     let t = first(&d, |k| if let EntityKind::MText(t) = k { Some(t.clone()) } else { None });
     assert_eq!(t.attach, 3);
     assert!((t.rotation - std::f64::consts::PI).abs() < 1e-12, "{}", t.rotation);
-    let b = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default()).bounds;
+    let b = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default()).bounds;
     assert!(b.min.x > -0.2 && b.max.x > 0.5 && b.min.y > -0.2 && b.max.y > 0.5, "box right of and above (0,0): {b:?}");
 }
 
@@ -3817,7 +3816,7 @@ fn tilted_attributes_are_read_at_their_world_points() {
         check(a, "ATTRIB");
     }
     // The ATTRIBs are drawn inside the rectangle's neighbourhood.
-    let b = cadcraft_render::build(&d, &Space::Model, &cadcraft_render::Options::default()).bounds;
+    let b = add_cad_render::build(&d, &Space::Model, &add_cad_render::Options::default()).bounds;
     assert!(b.min.x > start.x - 80.0 && b.max.x < start.x + 80.0 && b.min.y > start.y - 60.0 && b.max.y < start.y + 60.0, "drawn over {b:?}");
 
     // In a plane standing on edge (normal along X) a direction turned -90° runs straight down and
@@ -4180,7 +4179,7 @@ fn svg_left_out_content_is_noted() {
     assert_eq!(kinds(&d), ["Polyline", "Polyline"]);
     assert_eq!(
         d.read_notes,
-        ["SVG: CADCraft doesn't read these yet, so they were left out: 2 texts, 1 raster image, 2 `<use>` copies, \
+        ["SVG: ADD CAD doesn't read these yet, so they were left out: 2 texts, 1 raster image, 2 `<use>` copies, \
           1 `<style>` sheet (its class rules aren't applied), 1 rectangle with rounded corners (drawn square)"]
     );
     let plain = read(format!("{SVG_PAGE}<rect x=\"1\" y=\"1\" width=\"4\" height=\"3\"/></svg>").as_bytes(), "a.svg").unwrap();
@@ -4278,7 +4277,7 @@ fn svg_shapes_whose_extents_overflow_are_left_out() {
     assert_eq!(d.read_notes, ["SVG: 1 shape was left out as invalid: its coordinates or size are too large to represent"]);
 }
 
-/// A shape too large to represent is invalid, not something CADCraft doesn't read yet: it gets a
+/// A shape too large to represent is invalid, not something ADD CAD doesn't read yet: it gets a
 /// note of its own.
 #[test]
 fn svg_too_large_shapes_are_noted_apart_from_unread_content() {
@@ -4288,7 +4287,7 @@ fn svg_too_large_shapes_are_noted_apart_from_unread_content() {
     assert_eq!(
         d.read_notes,
         [
-            "SVG: CADCraft doesn't read these yet, so they were left out: 1 text",
+            "SVG: ADD CAD doesn't read these yet, so they were left out: 1 text",
             "SVG: 1 shape was left out as invalid: its coordinates or size are too large to represent"
         ]
     );
@@ -4512,7 +4511,7 @@ fn pdf_strokes_each_transparent_primitive_inside_a_block() {
 
 #[test]
 fn foreign_table_reads_cell_text_height_and_keeps_style_scale() {
-    // A table from another writer: no CADCraft xdata; cell 1 sets 140 before its value block
+    // A table from another writer: no ADD CAD xdata; cell 1 sets 140 before its value block
     // (the cell's text height), cell 2 only has a 140 inside the value block (a number).
     let dxf = "0\nSECTION\n2\nENTITIES\n0\nACAD_TABLE\n100\nAcDbTable\n91\n1\n92\n2\n141\n300\n142\n900\n142\n900\n\
         171\n1\n140\n150\n301\nCELL_VALUE\n1\nA\n304\nACVALUE_END\n\
@@ -4806,7 +4805,7 @@ fn a_proxy_with_a_string_stream_is_left_out_before_2007() {
     // Before 2007 a proxy's strings are part of its data: a separate stream has no form there.
     // The proxy and its dictionary entry are left out rather than written with half its data.
     let d = read(&proxy_2010_file("10"), "p.dxf").unwrap();
-    assert_eq!(cadcraft_doc::foreign::proxies_dropped_before_2007(&d), [("ACAD_PROXY_OBJECT".to_string(), 1)].into_iter().collect());
+    assert_eq!(add_cad_doc::foreign::proxies_dropped_before_2007(&d), [("ACAD_PROXY_OBJECT".to_string(), 1)].into_iter().collect());
     let pairs = |version: Version| {
         let text = String::from_utf8(write_with(&d, "out.dxf", &SaveOptions { version: Some(version), binary: false }).unwrap()).unwrap();
         dxf_pairs(&text)
@@ -4839,7 +4838,7 @@ fn proxies_lost_counts_what_the_string_stream_takes_with_it() {
     let text = String::from_utf8(proxy_2010_file("10")).unwrap();
     assert_eq!(text.matches("\n91\n500\n").count(), 1, "the proxy's class number");
     let orphan = read(text.replacen("\n91\n500\n", "\n91\n777\n", 1).as_bytes(), "p.dxf").unwrap();
-    assert!(!cadcraft_doc::foreign::proxies_dropped_before_2007(&orphan).is_empty(), "the proxy itself is counted");
+    assert!(!add_cad_doc::foreign::proxies_dropped_before_2007(&orphan).is_empty(), "the proxy itself is counted");
     assert!(dxf_records(&written(&orphan, Version::R2007), "ACAD_PROXY_OBJECT").is_empty(), "no version writes it");
     assert_eq!(lost(&orphan, Version::R2000), std::collections::BTreeMap::new());
     // With an extension dictionary holding an XRECORD: all three go before 2007.
@@ -4962,7 +4961,7 @@ fn proxies_keep_their_class_in_dwg() {
 
 /// An ASCII DXF given to the DWG conversion directly, with a proxy whose number names no class of
 /// its CLASSES ([`proxy_file`]'s "Stray", 537): kept with that number it would name some other
-/// class of the DWG, so the DWG leaves it out, as CADCraft's own save does, and keeps the proxies
+/// class of the DWG, so the DWG leaves it out, as ADD CAD's own save does, and keeps the proxies
 /// whose classes it can name.
 #[cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))]
 #[test]
@@ -5005,7 +5004,7 @@ fn a_proxy_left_out_of_the_dwg_is_counted_as_unwritten() {
     let d = read(&proxy_file(), "p.dxf").unwrap();
     let binary = write_with(&d, "p.dxf", &SaveOptions { version: Some(Version::R2018), binary: true }).unwrap();
     let (_, unwritten) = craft_dwg::dxf_to_dwg_noted(&binary, "AC1032").unwrap();
-    // CADCraft's own save already left the stray proxy out; the binary DXF's other three go.
+    // ADD CAD's own save already left the stray proxy out; the binary DXF's other three go.
     assert_eq!(unwritten, [("ACAD_PROXY_ENTITY".to_string(), 1), ("ACAD_PROXY_OBJECT".to_string(), 2)].into_iter().collect());
 }
 
@@ -5080,7 +5079,7 @@ fn solid_and_gradient_hatches_have_no_pattern_groups() {
     assert!(group(h, "78").is_some(), "{h:?}");
 }
 
-/// A layer state of CADCraft's own record from before states had a mask, a current layer and a
+/// A layer state of ADD CAD's own record from before states had a mask, a current layer and a
 /// description (its JSON holds only the name and the layers) restores every property and names no
 /// current layer.
 #[test]

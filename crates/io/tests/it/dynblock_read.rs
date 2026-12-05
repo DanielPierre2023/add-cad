@@ -1,13 +1,13 @@
 //! Dynamic blocks from another program: their parameters and actions are read into
-//! `cadcraft_doc::dynblock`, and survive a save unchanged.
+//! `add_cad_doc::dynblock`, and survive a save unchanged.
 //!
 //! The fixture is synthetic, written for this test: a DOOR block whose BLOCK_RECORD carries an
 //! evaluation graph with a visibility parameter (Open, Closed), a linear parameter (Width, a list
 //! of values), a stretch action on it, a lookup parameter and its lookup table, and a grip.
 
-use cadcraft_doc::dynblock::{ActionKind, DynamicBlock, ParameterKind, dynamic_block};
-use cadcraft_doc::{Handle, RawTag};
-use cadcraft_io::{read_dxf, write_dxf};
+use add_cad_doc::dynblock::{ActionKind, DynamicBlock, ParameterKind, dynamic_block};
+use add_cad_doc::{Handle, RawTag};
+use add_cad_io::{read_dxf, write_dxf};
 
 /// DXF text from lines of `code value` (the value may be empty).
 fn dxf(src: &str) -> String {
@@ -73,7 +73,7 @@ fn a_dynamic_block_reads_its_parameters_and_actions() {
 
 #[test]
 fn a_saved_drawing_keeps_the_dynamic_block_as_read() {
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let d = read_dxf(dxf(&fixture()).as_bytes()).unwrap();
     let before = dynamic_block(&d, "Door").unwrap();
     let again = read_dxf(write_dxf(&d).as_bytes()).unwrap();
@@ -82,8 +82,8 @@ fn a_saved_drawing_keeps_the_dynamic_block_as_read() {
     assert_eq!(by_node(dynamic_block(&again, "Door").unwrap()), by_node(before.clone()));
     // And through DWG: the lookup parameter (AutoCAD writes its marker AcDbBlockLookUpParameter)
     // keeps its name and lookup action.
-    let dwg = cadcraft_io::write(&d, "x.dwg").unwrap();
-    let back = cadcraft_io::read(&dwg, "x.dwg").unwrap();
+    let dwg = add_cad_io::write(&d, "x.dwg").unwrap();
+    let back = add_cad_io::read(&dwg, "x.dwg").unwrap();
     assert_eq!(by_node(dynamic_block(&back, "Door").unwrap()), by_node(before));
 }
 
@@ -103,7 +103,7 @@ fn with_scale_action() -> String {
         .replacen("0 BLOCKLOOKUPPARAMETER\n", &format!("{action}0 BLOCKLOOKUPPARAMETER\n"), 1)
 }
 
-/// A scale action goes through CADCraft's own DWG save (the bridge DXF, then acadrust) whole:
+/// A scale action goes through ADD CAD's own DWG save (the bridge DXF, then acadrust) whole:
 /// the DWG holds it with its connections, and it reads back as the same action. AutoCAD refused
 /// such DWGs while acadrust left out the byte after its connections (craft-dwg's
 /// `scale_actions_keep_the_byte_autocad_reads_after_their_connections` covers the byte).
@@ -111,11 +111,11 @@ fn with_scale_action() -> String {
 #[test]
 fn a_scale_action_survives_a_dwg_save() {
     use acadrust::objects::{DynamicBlockData, DynamicBlockObject, ObjectType};
-    cadcraft_io::dwg_worker::allow_in_process();
+    add_cad_io::dwg_worker::allow_in_process();
     let d = read_dxf(dxf(&with_scale_action()).as_bytes()).unwrap();
     let before = dynamic_block(&d, "Door").unwrap();
     assert!(before.actions.iter().any(|a| a.node == 7 && matches!(a.kind, ActionKind::Scale { .. })), "{:?}", before.actions);
-    let dwg = cadcraft_io::write(&d, "x.dwg").unwrap();
+    let dwg = add_cad_io::write(&d, "x.dwg").unwrap();
 
     let doc = acadrust::DwgReader::from_stream(std::io::Cursor::new(&dwg)).read().unwrap();
     let scale = doc.objects.values().find_map(|o| match o {
@@ -128,7 +128,7 @@ fn a_scale_action_survives_a_dwg_save() {
     assert_eq!(names(&scale.action.connections), [(2, "UpdatedBaseX".to_string()), (2, "UpdatedBaseY".into())]);
     assert_eq!(scale.dwg_tail_byte, 0);
 
-    let back = cadcraft_io::read(&dwg, "x.dwg").unwrap();
+    let back = add_cad_io::read(&dwg, "x.dwg").unwrap();
     assert_eq!(by_node(dynamic_block(&back, "Door").unwrap()), by_node(before));
 }
 
@@ -249,8 +249,8 @@ fn with_references() -> String {
         )
 }
 
-fn props(d: &cadcraft_doc::Drawing, h: &str) -> (String, Vec<(String, String, Vec<String>)>) {
-    let (name, ps) = cadcraft_doc::dynblock::custom_properties(d, Handle::parse_hex(h).unwrap()).unwrap();
+fn props(d: &add_cad_doc::Drawing, h: &str) -> (String, Vec<(String, String, Vec<String>)>) {
+    let (name, ps) = add_cad_doc::dynblock::custom_properties(d, Handle::parse_hex(h).unwrap()).unwrap();
     (name, ps.into_iter().map(|p| (p.name, p.value, p.choices)).collect())
 }
 
@@ -273,7 +273,7 @@ fn dynamic_block_references_show_their_values() {
     );
 
     // An anonymous block with values of its own, scaled 2: lengths in drawing units.
-    let r = cadcraft_doc::dynblock::reference(&d, h("81")).unwrap();
+    let r = add_cad_doc::dynblock::reference(&d, h("81")).unwrap();
     assert_eq!(r.definition, "Door");
     assert_eq!(r.values.len(), 3, "the action's record has no value");
     let (name, p) = props(&d, "81");
@@ -292,8 +292,8 @@ fn dynamic_block_references_show_their_values() {
     assert_eq!(p[2], ("Size".into(), "Custom".into(), s(&["Narrow", "Wide"])));
 
     // Other references and objects aren't dynamic block references.
-    assert!(cadcraft_doc::dynblock::reference(&d, h("30")).is_none(), "a line in the block");
-    assert!(cadcraft_doc::dynblock::reference(&d, h("FFFF")).is_none());
+    assert!(add_cad_doc::dynblock::reference(&d, h("30")).is_none(), "a line in the block");
+    assert!(add_cad_doc::dynblock::reference(&d, h("FFFF")).is_none());
 }
 
 #[test]
@@ -305,9 +305,9 @@ fn dynamic_block_references_survive_a_save() {
     }
 }
 
-fn block_of(d: &cadcraft_doc::Drawing, h: &str) -> String {
+fn block_of(d: &add_cad_doc::Drawing, h: &str) -> String {
     match d.entity(Handle::parse_hex(h).unwrap()).map(|e| &e.kind) {
-        Some(cadcraft_doc::EntityKind::Insert(i)) => i.block.clone(),
+        Some(add_cad_doc::EntityKind::Insert(i)) => i.block.clone(),
         _ => panic!("no reference {h}"),
     }
 }
@@ -316,7 +316,7 @@ fn block_of(d: &cadcraft_doc::Drawing, h: &str) -> String {
 fn changing_the_visibility_state_makes_a_new_anonymous_block() {
     let mut d = read_dxf(with_references().as_bytes()).unwrap();
     // Door's own reference to Closed: the swing (lines 31, 32) hidden, the leaf (30) shown.
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "visibility1", "closed").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "visibility1", "closed").unwrap();
     let name = block_of(&d, "80");
     assert!(name.starts_with("*U") && name != "*U1" && name != "*U2", "{name}");
     let shown: Vec<bool> = d.block(&name).unwrap().entities.iter().map(|e| e.common.visible).collect();
@@ -327,7 +327,7 @@ fn changing_the_visibility_state_makes_a_new_anonymous_block() {
 
     // A reference with values of its own (an anonymous block) back to Open: its value record is
     // updated, and its old anonymous block, used by nothing else, goes.
-    cadcraft_doc::dynblock::set_property(&mut d, h("81"), "Visibility1", "Open").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("81"), "Visibility1", "Open").unwrap();
     assert_eq!(props(&d, "81").1[0].1, "Open");
     assert!(d.block("*U1").is_none(), "the old anonymous block is dropped");
     assert_eq!(props(&d, "81").1[1].1, "60.0000", "its other values stay");
@@ -344,37 +344,37 @@ fn changing_the_visibility_state_makes_a_new_anonymous_block() {
 fn bad_values_are_refused_and_change_nothing() {
     let mut d = read_dxf(with_references().as_bytes()).unwrap();
     let before = d.clone();
-    let ps = cadcraft_doc::dynblock::custom_properties(&d, h("80")).unwrap().1;
+    let ps = add_cad_doc::dynblock::custom_properties(&d, h("80")).unwrap().1;
     let editable: Vec<(&str, bool)> = ps.iter().map(|p| (p.name.as_str(), p.editable)).collect();
     assert_eq!(editable, [("Visibility1", true), ("Width", true), ("Size", true)]);
     for (name, value) in [("Visibility1", "Ajar"), ("Size", "Huge"), ("Width", "wide"), ("Width", "-3"), ("Width", "inf"), ("Nope", "x"), ("", "")] {
-        assert!(cadcraft_doc::dynblock::set_property(&mut d, h("80"), name, value).is_err(), "{name}={value}");
+        assert!(add_cad_doc::dynblock::set_property(&mut d, h("80"), name, value).is_err(), "{name}={value}");
     }
-    assert!(cadcraft_doc::dynblock::set_property(&mut d, h("30"), "Visibility1", "Open").is_err(), "not a reference");
-    assert!(cadcraft_doc::dynblock::set_property(&mut d, h("FFFF"), "Visibility1", "Open").is_err());
+    assert!(add_cad_doc::dynblock::set_property(&mut d, h("30"), "Visibility1", "Open").is_err(), "not a reference");
+    assert!(add_cad_doc::dynblock::set_property(&mut d, h("FFFF"), "Visibility1", "Open").is_err());
     assert_eq!(d, before);
 }
 
 /// The ends of the lines of the block reference `insert` shows, in block coordinates.
-fn line_ends(d: &cadcraft_doc::Drawing, insert: &str) -> Vec<(f64, f64)> {
+fn line_ends(d: &add_cad_doc::Drawing, insert: &str) -> Vec<(f64, f64)> {
     let b = d.block(&block_of(d, insert)).unwrap();
-    b.entities.iter().filter_map(|e| if let cadcraft_doc::EntityKind::Line(l) = &e.kind { Some((l.b.x, l.b.y)) } else { None }).collect()
+    b.entities.iter().filter_map(|e| if let add_cad_doc::EntityKind::Line(l) = &e.kind { Some((l.b.x, l.b.y)) } else { None }).collect()
 }
 
 #[test]
 fn a_distance_stretches_the_block_and_snaps_to_its_values() {
     let mut d = read_dxf(with_references().as_bytes()).unwrap();
     // Width 36 → 30: the stretch moves the leaf's end (line 30, vertex 1) by -6 in x.
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "Width", "30").unwrap();
     assert_eq!(line_ends(&d, "80")[0], (30.0, 0.0));
     let p = props(&d, "80").1;
     assert_eq!((p[1].1.as_str(), p[2].1.as_str()), ("30.0000", "Narrow"), "the lookup follows");
     // 33 is not in Width's list (30, 32, 36): the nearest is taken.
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "width", "33").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "width", "33").unwrap();
     assert_eq!(line_ends(&d, "80")[0], (32.0, 0.0));
     assert_eq!(props(&d, "80").1[2].1, "Custom", "no Size row has 32");
     // Lengths are in drawing units: reference 81 is scaled 2, so 72 is Width 36.
-    cadcraft_doc::dynblock::set_property(&mut d, h("81"), "Width", "72").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("81"), "Width", "72").unwrap();
     assert_eq!(props(&d, "81").1[1].1, "72.0000");
     // A save keeps the stretched geometry and the values.
     let again = read_dxf(write_dxf(&d).as_bytes()).unwrap();
@@ -385,7 +385,7 @@ fn a_distance_stretches_the_block_and_snaps_to_its_values() {
 #[test]
 fn a_lookup_value_sets_its_distance() {
     let mut d = read_dxf(with_references().as_bytes()).unwrap();
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "Size", "narrow").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "Size", "narrow").unwrap();
     assert_eq!(line_ends(&d, "80")[0], (30.0, 0.0));
     let p = props(&d, "80").1;
     assert_eq!((p[1].1.as_str(), p[2].1.as_str()), ("30.0000", "Narrow"));
@@ -414,10 +414,10 @@ fn parameters_in_a_stretch_selection_are_carried_along() {
     // A reference to Door with Door's own values.
     let at = d.model.iter().count();
     assert_eq!(at, 0);
-    let ins = cadcraft_doc::Insert {
+    let ins = add_cad_doc::Insert {
         block: "Door".into(),
-        insert: cadcraft_doc::geom::Vec3::new(0.0, 0.0, 0.0),
-        scale: cadcraft_doc::geom::Vec3::new(1.0, 1.0, 1.0),
+        insert: add_cad_doc::geom::Vec3::new(0.0, 0.0, 0.0),
+        scale: add_cad_doc::geom::Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
         cols: 1,
@@ -426,22 +426,22 @@ fn parameters_in_a_stretch_selection_are_carried_along() {
         row_spacing: 0.0,
         clip: None,
     };
-    let r = d.add(&cadcraft_doc::Space::Model, cadcraft_doc::Common::default(), cadcraft_doc::EntityKind::Insert(ins)).unwrap();
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
-    let ps = cadcraft_doc::dynblock::custom_properties(&d, r).unwrap().1;
+    let r = d.add(&add_cad_doc::Space::Model, add_cad_doc::Common::default(), add_cad_doc::EntityKind::Insert(ins)).unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    let ps = add_cad_doc::dynblock::custom_properties(&d, r).unwrap().1;
     let pos: Vec<(&str, &str)> = ps.iter().filter(|p| p.name.starts_with("Position1")).map(|p| (p.name.as_str(), p.value.as_str())).collect();
     assert_eq!(pos, [("Position1 X", "29.0000"), ("Position1 Y", "0.0000")]);
     // Whether a parameter's point is in the stretch frame (34,-2)-(38,2) is decided where Door
     // has it, as AutoCAD evaluates from the block: moved out to x = 60 first, it still follows.
     {
         let mut d = d.clone();
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Position1 X", "60").unwrap();
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "36").unwrap();
-        let ps = cadcraft_doc::dynblock::custom_properties(&d, r).unwrap().1;
+        add_cad_doc::dynblock::set_property(&mut d, r, "Position1 X", "60").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Width", "36").unwrap();
+        let ps = add_cad_doc::dynblock::custom_properties(&d, r).unwrap().1;
         assert_eq!(ps.iter().find(|p| p.name == "Position1 X").map(|p| p.value.as_str()), Some("66.0000"));
     }
     // A position set directly is recorded as the drag of its grip (12), from where Door has it.
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Position1 X", "20").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Position1 X", "20").unwrap();
     let x = d.foreign.entities.get(&r).and_then(|x| x.xdict).unwrap();
     let cache = dict_entry(&d, x, "AcDbBlockRepresentation").and_then(|rep| dict_entry(&d, rep, "AppDataCache")).unwrap();
     let history = dict_entry(&d, cache, "ACAD_ENHANCEDBLOCKHISTORY").unwrap();
@@ -452,12 +452,12 @@ fn parameters_in_a_stretch_selection_are_carried_along() {
 }
 
 /// A reference to Door at the origin with Door's own values, in a drawing read from `src`.
-fn door_reference(src: &str) -> (cadcraft_doc::Drawing, Handle) {
+fn door_reference(src: &str) -> (add_cad_doc::Drawing, Handle) {
     let mut d = read_dxf(dxf(src).as_bytes()).unwrap();
-    let ins = cadcraft_doc::Insert {
+    let ins = add_cad_doc::Insert {
         block: "Door".into(),
-        insert: cadcraft_doc::geom::Vec3::new(0.0, 0.0, 0.0),
-        scale: cadcraft_doc::geom::Vec3::new(1.0, 1.0, 1.0),
+        insert: add_cad_doc::geom::Vec3::new(0.0, 0.0, 0.0),
+        scale: add_cad_doc::geom::Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
         cols: 1,
@@ -466,18 +466,18 @@ fn door_reference(src: &str) -> (cadcraft_doc::Drawing, Handle) {
         row_spacing: 0.0,
         clip: None,
     };
-    let r = d.add(&cadcraft_doc::Space::Model, cadcraft_doc::Common::default(), cadcraft_doc::EntityKind::Insert(ins)).unwrap();
+    let r = d.add(&add_cad_doc::Space::Model, add_cad_doc::Common::default(), add_cad_doc::EntityKind::Insert(ins)).unwrap();
     (d, r)
 }
 
 /// The points of the lines and polylines of reference `r`'s block, in its order.
-fn shapes(d: &cadcraft_doc::Drawing, r: Handle) -> Vec<Vec<(f64, f64)>> {
+fn shapes(d: &add_cad_doc::Drawing, r: Handle) -> Vec<Vec<(f64, f64)>> {
     let b = d.block(&block_of(d, &r.hex())).unwrap();
     b.entities
         .iter()
         .filter_map(|e| match &e.kind {
-            cadcraft_doc::EntityKind::Line(l) => Some(vec![(l.a.x, l.a.y), (l.b.x, l.b.y)]),
-            cadcraft_doc::EntityKind::LwPolyline(p) => Some(p.vertices.iter().map(|v| (v.p.x, v.p.y)).collect()),
+            add_cad_doc::EntityKind::Line(l) => Some(vec![(l.a.x, l.a.y), (l.b.x, l.b.y)]),
+            add_cad_doc::EntityKind::LwPolyline(p) => Some(p.vertices.iter().map(|v| (v.p.x, v.p.y)).collect()),
             _ => None,
         })
         .collect()
@@ -499,7 +499,7 @@ fn a_stretch_moves_the_points_inside_its_frame_not_the_listed_ones() {
     let (mut d, r) = door_reference(&src);
     let ActionKind::Stretch { vertices, .. } = &dynamic_block(&d, "Door").unwrap().actions[0].kind else { panic!("a stretch action") };
     assert_eq!(vertices, &[(h("30"), vec![0]), (h("32"), vec![1]), (h("33"), vec![0])]);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     let want: Vec<Vec<(f64, f64)>> = vec![
         vec![(0.0, 0.0), (30.0, 0.0)],
         vec![(0.0, 0.0), (0.0, 36.0)],
@@ -510,12 +510,12 @@ fn a_stretch_moves_the_points_inside_its_frame_not_the_listed_ones() {
 }
 
 /// The outlines of the wipeouts of reference `r`'s block, in its order.
-fn wipeouts(d: &cadcraft_doc::Drawing, r: Handle) -> Vec<Vec<(f64, f64)>> {
+fn wipeouts(d: &add_cad_doc::Drawing, r: Handle) -> Vec<Vec<(f64, f64)>> {
     let b = d.block(&block_of(d, &r.hex())).unwrap();
     b.entities
         .iter()
         .filter_map(|e| match &e.kind {
-            cadcraft_doc::EntityKind::Wipeout(w) => Some(w.boundary.iter().map(|p| (p.x, p.y)).collect()),
+            add_cad_doc::EntityKind::Wipeout(w) => Some(w.boundary.iter().map(|p| (p.x, p.y)).collect()),
             _ => None,
         })
         .collect()
@@ -552,7 +552,7 @@ fn a_stretch_moves_the_points_of_a_wipeout_inside_its_frame() {
         .replace("21 25\n31 0\n0 ENDBLK\n", &format!("21 25\n31 0\n{}{}0 ENDBLK\n", wipeout("34", &crossing), wipeout("35", &outside)));
     let (mut d, r) = door_reference(&src);
     assert_eq!(wipeouts(&d, r), [crossing.to_vec(), outside.to_vec()]);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     let want = [vec![(30.0, -1.0), (30.0, 1.0), (20.0, 1.0), (20.0, -1.0), (30.0, -1.0)], vec![(-6.0, 5.0), (-2.0, 5.0), (-2.0, 8.0)]];
     assert_eq!(wipeouts(&d, r), want);
     assert_eq!(shapes(&d, r)[0], [(0.0, 0.0), (30.0, 0.0)]);
@@ -585,7 +585,7 @@ fn wipeouts_and_arcs_move_whole_when_the_frame_cant_be_tested() {
                 &format!("21 25\n31 0\n{}{}0 ENDBLK\n", wipeout("34", &crossing), arc("35", 28.0, -6.0, 10.0, angle(8.0, 6.0), angle(-8.0, 6.0))),
             );
         let (mut d, r) = door_reference(&src);
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
         assert_eq!(wipeouts(&d, r), [want.to_vec()], "{n} frame points");
         let got = arcs(&d, r);
         assert!(got.len() == 1 && near(got[0], want_arc), "{n} frame points: {got:?}");
@@ -602,16 +602,16 @@ fn a_tilted_arc_moves_whole() {
         .replace("71 1\n330 30\n1010 40", "71 2\n330 30\n330 34\n1010 40")
         .replace("21 25\n31 0\n0 ENDBLK\n", &format!("21 25\n31 0\n{tilted}0 ENDBLK\n"));
     let (mut d, r) = door_reference(&src);
-    let centre = |d: &cadcraft_doc::Drawing| {
+    let centre = |d: &add_cad_doc::Drawing| {
         let b = d.block(&block_of(d, &r.hex())).unwrap();
         b.entities.iter().find_map(|e| match &e.kind {
-            cadcraft_doc::EntityKind::Arc(a) => Some((a.center, a.radius)),
+            add_cad_doc::EntityKind::Arc(a) => Some((a.center, a.radius)),
             _ => None,
         })
     };
     let (before, radius) = centre(&d).expect("the tilted arc is read as an arc");
     assert!((before.x - 28.0).abs() < 1e-9 && (before.y + 6.0).abs() < 1e-9, "{before:?}");
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     let (after, r2) = centre(&d).unwrap();
     assert_eq!((after.x - before.x, after.y - before.y, after.z - before.z, r2), (-6.0, 0.0, 0.0, radius));
 }
@@ -622,14 +622,14 @@ fn arc(handle: &str, x: f64, y: f64, r: f64, start: f64, end: f64) -> String {
 }
 
 /// The arcs of reference `r`'s block, in its order: their start and end points and radius.
-fn arcs(d: &cadcraft_doc::Drawing, r: Handle) -> Vec<((f64, f64), (f64, f64), f64)> {
+fn arcs(d: &add_cad_doc::Drawing, r: Handle) -> Vec<((f64, f64), (f64, f64), f64)> {
     let b = d.block(&block_of(d, &r.hex())).unwrap();
     b.entities
         .iter()
         .filter_map(|e| match &e.kind {
-            cadcraft_doc::EntityKind::Arc(a) => {
+            add_cad_doc::EntityKind::Arc(a) => {
                 let c = a.center.xy();
-                let (s, e) = (cadcraft_doc::geom::Vec2::polar(c, a.radius, a.start), cadcraft_doc::geom::Vec2::polar(c, a.radius, a.end));
+                let (s, e) = (add_cad_doc::geom::Vec2::polar(c, a.radius, a.start), add_cad_doc::geom::Vec2::polar(c, a.radius, a.end));
                 Some(((s.x, s.y), (e.x, e.y), a.radius))
             }
             _ => None,
@@ -659,7 +659,7 @@ fn a_stretch_moves_an_arc_end_inside_its_frame_and_keeps_its_height() {
         ),
     );
     let (mut d, r) = door_reference(&src);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     // The chord is now (30, 0)-(20, 0), 10 long, and the arc still rises 4 over it: radius
     // (5² + 4²) / (2 × 4) = 5.125. Arc 35 moves whole.
     let got = arcs(&d, r);
@@ -719,14 +719,14 @@ fn door_with_flip(end: (f64, f64), held: &[&[&str]], first: bool) -> String {
 }
 
 /// The point halfway round each arc of reference `r`'s block, in its order.
-fn arc_middles(d: &cadcraft_doc::Drawing, r: Handle) -> Vec<(f64, f64)> {
+fn arc_middles(d: &add_cad_doc::Drawing, r: Handle) -> Vec<(f64, f64)> {
     let b = d.block(&block_of(d, &r.hex())).unwrap();
     b.entities
         .iter()
         .filter_map(|e| match &e.kind {
-            cadcraft_doc::EntityKind::Arc(a) => {
+            add_cad_doc::EntityKind::Arc(a) => {
                 let sweep = (a.end - a.start).rem_euclid(std::f64::consts::TAU);
-                let m = cadcraft_doc::geom::Vec2::polar(a.center.xy(), a.radius, a.start + sweep / 2.0);
+                let m = add_cad_doc::geom::Vec2::polar(a.center.xy(), a.radius, a.start + sweep / 2.0);
                 Some((m.x, m.y))
             }
             _ => None,
@@ -735,7 +735,7 @@ fn arc_middles(d: &cadcraft_doc::Drawing, r: Handle) -> Vec<(f64, f64)> {
 }
 
 /// Whether reference `r`'s one arc runs from `start` to `end` with radius `radius` through `mid`.
-fn arc_is(d: &cadcraft_doc::Drawing, r: Handle, start: (f64, f64), end: (f64, f64), radius: f64, mid: (f64, f64)) -> bool {
+fn arc_is(d: &add_cad_doc::Drawing, r: Handle, start: (f64, f64), end: (f64, f64), radius: f64, mid: (f64, f64)) -> bool {
     let (got, m) = (arcs(d, r), arc_middles(d, r));
     got.len() == 1 && near(got[0], (start, end, radius)) && (m[0].0 - mid.0).hypot(m[0].1 - mid.1) < 1e-9
 }
@@ -760,11 +760,11 @@ fn a_stretch_moves_the_end_of_a_flipped_arc_that_was_inside_its_frame() {
     ];
     for (case, end, held, state, (s, e, radius, mid)) in cases {
         let (mut d, r) = door_reference(&door_with_flip(end, held, false));
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Flip state1", state).unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Flip state1", state).unwrap();
         let mirrored = s == under.0;
         let (s0, e0, m0) = if mirrored { ((20.0, 0.0), (36.0, 0.0), (28.0, -4.0)) } else { ((36.0, 0.0), (20.0, 0.0), (28.0, 4.0)) };
         assert!(arc_is(&d, r, s0, e0, 10.0, m0), "{case}, before the stretch: {:?} {:?}", arcs(&d, r), arc_middles(&d, r));
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
         assert!(arc_is(&d, r, s, e, radius, mid), "{case}: {:?} {:?}", arcs(&d, r), arc_middles(&d, r));
         assert_eq!(shapes(&d, r)[0], [(0.0, 0.0), (30.0, 0.0)], "{case}");
     }
@@ -784,12 +784,12 @@ fn a_flip_and_a_stretch_in_one_change_move_the_arc_alike_in_either_order() {
         let m = dynamic_block(&d, "Door").unwrap();
         let order: Vec<i32> = m.actions.iter().filter(|a| matches!(a.kind, ActionKind::Flip | ActionKind::Stretch { .. })).map(|a| a.node).collect();
         assert_eq!(order, if first { [8, 3] } else { [3, 8] });
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Size", "Narrow").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Size", "Narrow").unwrap();
         let p = props(&d, &r.hex()).1;
         let shown: Vec<(&str, &str)> = p.iter().map(|(n, v, _)| (n.as_str(), v.as_str())).collect();
         assert!(shown.contains(&("Width", "30.0000")) && shown.contains(&("Flip state1", "Flipped")), "{shown:?}");
         assert!(arc_is(&d, r, (20.0, 0.0), (30.0, 0.0), 5.125, (25.0, -4.0)), "flip first {first}: {:?} {:?}", arcs(&d, r), arc_middles(&d, r));
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Size", "Wide").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Size", "Wide").unwrap();
         let p = props(&d, &r.hex()).1;
         let shown: Vec<(&str, &str)> = p.iter().map(|(n, v, _)| (n.as_str(), v.as_str())).collect();
         assert!(shown.contains(&("Width", "36.0000")) && shown.contains(&("Flip state1", "Not flipped")), "{shown:?}");
@@ -817,12 +817,12 @@ fn hatch(handle: &str, associative: bool, points: &[(f64, f64)], sources: &[&str
 }
 
 /// The first loop of each hatch of reference `r`'s block, in its order.
-fn hatch_loops(d: &cadcraft_doc::Drawing, r: Handle) -> Vec<Vec<(f64, f64)>> {
+fn hatch_loops(d: &add_cad_doc::Drawing, r: Handle) -> Vec<Vec<(f64, f64)>> {
     let b = d.block(&block_of(d, &r.hex())).unwrap();
     b.entities
         .iter()
         .filter_map(|e| match &e.kind {
-            cadcraft_doc::EntityKind::Hatch(h) => Some(h.loops.first()?.vertices.iter().map(|v| (v.p.x, v.p.y)).collect()),
+            add_cad_doc::EntityKind::Hatch(h) => Some(h.loops.first()?.vertices.iter().map(|v| (v.p.x, v.p.y)).collect()),
             _ => None,
         })
         .collect()
@@ -863,7 +863,7 @@ fn an_associative_hatch_follows_its_stretched_boundary() {
         .replace("21 25\n31 0\n0 ENDBLK\n", &format!("21 25\n31 0\n{lines}{}0 ENDBLK\n", hatches.concat()));
     let (mut d, r) = door_reference(&src);
     assert_eq!(hatch_loops(&d, r), [rounded.to_vec(), rect.to_vec(), rect.to_vec(), off.to_vec(), rect.to_vec()]);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     let stretched = vec![(20.0, -1.0), (30.0, -1.0), (30.0, 1.0), (20.0, 1.0)];
     // 3B moved whole with the stretch, then took its boundary's points.
     assert_eq!(hatch_loops(&d, r), [stretched.clone(), stretched, rect.to_vec(), off.to_vec(), rect.to_vec()]);
@@ -901,7 +901,7 @@ fn a_hatch_vertex_among_too_many_boundary_points_keeps_its_loop() {
             .replace("71 1\n330 30\n1010 40", "71 4\n330 30\n330 36\n330 37\n330 38\n1010 40")
             .replace("21 25\n31 0\n0 ENDBLK\n", &format!("21 25\n31 0\n{lines}{}0 ENDBLK\n", hatch("3A", true, &rect, &sources)));
         let (mut d, r) = door_reference(&src);
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
         assert_eq!(hatch_loops(&d, r), [want], "{n} lines {gap} beside the corner");
     }
 }
@@ -917,7 +917,7 @@ fn a_zero_distance_multiplier_moves_as_one_without_its_angle_offset() {
         panic!("a stretch action")
     };
     assert_eq!((*multiplier, *angle_offset), (0.0, 1.0));
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     assert_eq!(shapes(&d, r)[0], [(0.0, 0.0), (30.0, 0.0)]);
 }
 
@@ -938,7 +938,7 @@ fn a_point_on_the_edge_of_a_polygon_frame_is_inside_it() {
         let src = fixture().replace("72 2\n1011 34\n1021 -2\n1011 38\n1021 2\n", frame);
         assert_ne!(src, fixture());
         let (mut d, r) = door_reference(&src);
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
         assert_eq!(shapes(&d, r)[0], [(0.0, 0.0), (30.0, 0.0)], "{frame}");
     }
 }
@@ -952,7 +952,7 @@ fn a_point_just_outside_a_tiny_frame_is_outside_it() {
     let src = fixture().replace("72 2\n1011 34\n1021 -2\n1011 38\n1021 2\n", frame);
     assert_ne!(src, fixture());
     let (mut d, r) = door_reference(&src);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     assert_eq!(shapes(&d, r)[0], [(-6.0, 0.0), (30.0, 0.0)]);
 }
 
@@ -966,7 +966,7 @@ fn a_point_less_than_a_rounding_off_a_short_edge_is_outside_it() {
     let src = fixture().replace("72 2\n1011 34\n1021 -2\n1011 38\n1021 2\n", frame);
     assert_ne!(src, fixture());
     let (mut d, r) = door_reference(&src);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     assert_eq!(shapes(&d, r)[0], [(-6.0, 0.0), (30.0, 0.0)]);
 }
 
@@ -978,7 +978,7 @@ fn a_point_past_the_end_of_a_frame_edge_is_outside_it() {
     let src = fixture().replace("72 2\n1011 34\n1021 -2\n1011 38\n1021 2\n", frame);
     assert_ne!(src, fixture());
     let (mut d, r) = door_reference(&src);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     assert_eq!(shapes(&d, r)[0], [(-6.0, 0.0), (30.0, 0.0)]);
 }
 
@@ -1008,7 +1008,7 @@ fn a_tilted_polyline_keeps_the_stored_vertex_list() {
             ),
         );
     let (mut d, r) = door_reference(&src);
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
     let s = shapes(&d, r);
     assert_eq!(s[3], [(-6.0, 20.0), (-6.0, 36.0)]);
     assert_eq!(s[4], [(20.0, 1.0), (30.0, 1.0)]);
@@ -1033,20 +1033,20 @@ fn a_frame_with_too_many_points_to_test_one_by_one_keeps_the_stored_lists() {
         let (mut d, r) = door_reference(&src);
         let ActionKind::Stretch { frame, .. } = &dynamic_block(&d, "Door").unwrap().actions[0].kind else { panic!("a stretch action") };
         assert_eq!(frame.len(), n);
-        cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+        add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
         assert_eq!(shapes(&d, r)[0], want, "{n} frame points");
     }
 }
 
 /// The object entry `key` of dictionary `dict` refers to.
-fn dict_entry(d: &cadcraft_doc::Drawing, dict: Handle, key: &str) -> Option<Handle> {
+fn dict_entry(d: &add_cad_doc::Drawing, dict: Handle, key: &str) -> Option<Handle> {
     let o = d.foreign.objects.iter().find(|o| o.handle == dict)?;
     let at = o.tags.iter().position(|t| t.code == 3 && t.value == key)?;
     o.tags.get(at + 1).and_then(|t| Handle::parse_hex(&t.value))
 }
 
 /// The groups of the reference's AppDataCache entry `key` (an object or a dictionary's keys).
-fn cache_entry(d: &cadcraft_doc::Drawing, insert: &str, key: &str) -> Vec<(i32, String)> {
+fn cache_entry(d: &add_cad_doc::Drawing, insert: &str, key: &str) -> Vec<(i32, String)> {
     let x = d.foreign.entities.get(&h(insert)).and_then(|x| x.xdict).expect("xdict");
     let cache = dict_entry(d, x, "AcDbBlockRepresentation").and_then(|r| dict_entry(d, r, "AppDataCache")).expect("cache");
     let Some(e) = dict_entry(d, cache, key) else { return Vec::new() };
@@ -1063,7 +1063,7 @@ fn a_change_is_recorded_in_the_references_history_and_data() {
     let pairs = |v: &[(i32, &str)]| v.iter().map(|(c, s)| (*c, s.to_string())).collect::<Vec<_>>();
 
     // Door's own reference: new data with a record for each one the other references have.
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "Visibility1", "Closed").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "Visibility1", "Closed").unwrap();
     let keys: Vec<String> = cache_entry(&d, "80", "ACAD_ENHANCEDBLOCKDATA").into_iter().filter(|(c, _)| *c == 3).map(|(_, k)| k).collect();
     assert_eq!(keys, ["1", "2", "3", "4"]);
     assert_eq!(cache_entry(&d, "80", "ACAD_ENHANCEDBLOCKHISTORY"), pairs(&[(1070, "3"), (1071, "1"), (300, "Visibility1"), (1, "Closed")]));
@@ -1071,15 +1071,15 @@ fn a_change_is_recorded_in_the_references_history_and_data() {
 
     // A distance as typed in Properties: by name, in block units; it replaces a drag of its
     // grips. Entries are replaced, not added.
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "Width", "30").unwrap();
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "Width", "32").unwrap();
-    cadcraft_doc::dynblock::set_property(&mut d, h("80"), "Visibility1", "Open").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "Width", "30").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "Width", "32").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("80"), "Visibility1", "Open").unwrap();
     let want = pairs(&[(1070, "3"), (1071, "2"), (300, "Width"), (40, "32"), (1071, "1"), (300, "Visibility1"), (1, "Open")]);
     assert_eq!(cache_entry(&d, "80", "ACAD_ENHANCEDBLOCKHISTORY"), want);
 
     // A reference with data and no history gets one (81 is scaled 2: 64 is 32 in block units);
     // both survive a save.
-    cadcraft_doc::dynblock::set_property(&mut d, h("81"), "Width", "64").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, h("81"), "Width", "64").unwrap();
     let again = read_dxf(write_dxf(&d).as_bytes()).unwrap();
     let saved = pairs(&[(1070, "3"), (1071, "2"), (300, "Width"), (40, "32.0")]);
     assert_eq!(cache_entry(&again, "81", "ACAD_ENHANCEDBLOCKHISTORY"), saved);
@@ -1089,7 +1089,7 @@ fn a_change_is_recorded_in_the_references_history_and_data() {
 
 /// Door with grips: Width's end grip (graph id 9, an object shown in the Open state; its base
 /// grip 8 has no object) and the visibility parameter's grip (10).
-fn with_grips() -> cadcraft_doc::Drawing {
+fn with_grips() -> add_cad_doc::Drawing {
     let grip = "0 BLOCKLINEARGRIP\n5 68\n330 61\n100 AcDbEvalExpr\n90 9\n98 33\n99 232\n100 AcDbBlockElement\n300 End Grip\n98 33\n99 232\n1071 0\n";
     let src = fixture()
         .replace("170 4\n91 0\n91 0\n", "170 4\n91 8\n91 9\n")
@@ -1102,11 +1102,11 @@ fn with_grips() -> cadcraft_doc::Drawing {
 }
 
 /// A reference to Door at (100, 0), scale 1.
-fn door_at_100(d: &mut cadcraft_doc::Drawing) -> Handle {
-    let ins = cadcraft_doc::Insert {
+fn door_at_100(d: &mut add_cad_doc::Drawing) -> Handle {
+    let ins = add_cad_doc::Insert {
         block: "Door".into(),
-        insert: cadcraft_doc::geom::Vec3::new(100.0, 0.0, 0.0),
-        scale: cadcraft_doc::geom::Vec3::new(1.0, 1.0, 1.0),
+        insert: add_cad_doc::geom::Vec3::new(100.0, 0.0, 0.0),
+        scale: add_cad_doc::geom::Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
         cols: 1,
@@ -1115,12 +1115,12 @@ fn door_at_100(d: &mut cadcraft_doc::Drawing) -> Handle {
         row_spacing: 0.0,
         clip: None,
     };
-    d.add(&cadcraft_doc::Space::Model, cadcraft_doc::Common::default(), cadcraft_doc::EntityKind::Insert(ins)).unwrap()
+    d.add(&add_cad_doc::Space::Model, add_cad_doc::Common::default(), add_cad_doc::EntityKind::Insert(ins)).unwrap()
 }
 
 #[test]
 fn dynamic_references_show_the_grips_of_their_state() {
-    use cadcraft_doc::dynblock::{GripPart, GripShape, grips};
+    use add_cad_doc::dynblock::{GripPart, GripShape, grips};
     let mut d = with_grips();
     let r = door_at_100(&mut d);
     let g = grips(&d, r);
@@ -1135,7 +1135,7 @@ fn dynamic_references_show_the_grips_of_their_state() {
     assert_eq!(g[0].choices, ["Open", "Closed"]);
     assert_eq!(g[1].property, "Width");
     // Closed lists no grips: only the visibility grip is left.
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Visibility1", "Closed").unwrap();
+    add_cad_doc::dynblock::set_property(&mut d, r, "Visibility1", "Closed").unwrap();
     assert_eq!(grips(&d, r).iter().map(|g| g.node).collect::<Vec<_>>(), [1]);
     // Not a dynamic block reference: no grips.
     assert!(grips(&d, h("30")).is_empty());
@@ -1143,19 +1143,19 @@ fn dynamic_references_show_the_grips_of_their_state() {
 
 #[test]
 fn dragging_a_distance_grip_changes_the_distance() {
-    use cadcraft_doc::dynblock::{GripPart, drag_grip};
-    use cadcraft_doc::geom::Vec2;
+    use add_cad_doc::dynblock::{GripPart, drag_grip};
+    use add_cad_doc::geom::Vec2;
     let mut d = with_grips();
     let r = door_at_100(&mut d);
     // The end arrow dragged to x = 130.4 (off the parameter's line too): Width 30.4 snaps to 30,
     // the stretch follows and so does the lookup.
     drag_grip(&mut d, r, 2, GripPart::End, Vec2::new(130.4, 7.0)).unwrap();
     assert_eq!(line_ends(&d, &r.hex())[0], (30.0, 0.0));
-    let p = cadcraft_doc::dynblock::custom_properties(&d, r).unwrap().1;
+    let p = add_cad_doc::dynblock::custom_properties(&d, r).unwrap().1;
     assert_eq!((p[1].value.as_str(), p[2].value.as_str()), ("30.0000", "Narrow"));
     // The base grip: the distance from the new base to the end (32 here).
     drag_grip(&mut d, r, 2, GripPart::Base, Vec2::new(98.0, -4.0)).unwrap();
-    assert_eq!(cadcraft_doc::dynblock::custom_properties(&d, r).unwrap().1[1].value, "32.0000");
+    assert_eq!(add_cad_doc::dynblock::custom_properties(&d, r).unwrap().1[1].value, "32.0000");
     // Past the other end, a non-finite point, a grip that doesn't drag: refused, nothing changes.
     let before = d.clone();
     for (node, part, to) in [
@@ -1212,18 +1212,18 @@ fn a_stretch_moves_a_multiline_attributes_text() {
         .unwrap()
         .entities
         .iter()
-        .find_map(|e| if let cadcraft_doc::EntityKind::AttDef(a) = &e.kind { Some(a.clone()) } else { None })
+        .find_map(|e| if let add_cad_doc::EntityKind::AttDef(a) = &e.kind { Some(a.clone()) } else { None })
         .expect("the attribute definition");
     assert!(def.multiline.is_some(), "a multiline definition");
     // A reference at (100, 0) with its attribute where the definition puts it.
     let r = door_at_100(&mut d);
     d.modify_entity(r, |e| {
-        if let cadcraft_doc::EntityKind::Insert(i) = &mut e.kind {
+        if let add_cad_doc::EntityKind::Insert(i) = &mut e.kind {
             let mut a = def.clone();
-            let m = cadcraft_doc::geom::Mat3::translate(cadcraft_doc::geom::Vec2::new(100.0, 0.0));
-            let mut k = cadcraft_doc::EntityKind::Text(a.text.clone());
+            let m = add_cad_doc::geom::Mat3::translate(add_cad_doc::geom::Vec2::new(100.0, 0.0));
+            let mut k = add_cad_doc::EntityKind::Text(a.text.clone());
             k.transform(&m);
-            if let cadcraft_doc::EntityKind::Text(t) = k {
+            if let add_cad_doc::EntityKind::Text(t) = k {
                 a.text = t;
             }
             a.transform_multiline(&m);
@@ -1232,15 +1232,15 @@ fn a_stretch_moves_a_multiline_attributes_text() {
     })
     .unwrap();
     // Width 36 → 30: the attribute moves 6 to the left, its multiline text with it.
-    cadcraft_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
-    let Some(cadcraft_doc::EntityKind::Insert(i)) = d.entity(r).map(|e| &e.kind) else { panic!("no reference") };
+    add_cad_doc::dynblock::set_property(&mut d, r, "Width", "30").unwrap();
+    let Some(add_cad_doc::EntityKind::Insert(i)) = d.entity(r).map(|e| &e.kind) else { panic!("no reference") };
     let a = &i.attribs[0];
     assert_eq!(a.text.insert.x, 129.0);
     assert_eq!(a.multiline.as_ref().unwrap().mtext.insert.x, 129.0);
     // Saved (in the drawing's version, 2018: R2000 DXF has no multiline attributes) and reopened:
     // the moved attribute and its multiline text stay where they went.
-    let again = cadcraft_io::read(&cadcraft_io::write(&d, "door.dxf").unwrap(), "door.dxf").unwrap();
-    let Some(cadcraft_doc::EntityKind::Insert(i)) = again.entity(r).map(|e| &e.kind) else { panic!("no reference after reopening") };
+    let again = add_cad_io::read(&add_cad_io::write(&d, "door.dxf").unwrap(), "door.dxf").unwrap();
+    let Some(add_cad_doc::EntityKind::Insert(i)) = again.entity(r).map(|e| &e.kind) else { panic!("no reference after reopening") };
     let a = &i.attribs[0];
     assert_eq!((a.text.insert.x, a.text.insert.y), (129.0, 0.0));
     let m = &a.multiline.as_ref().expect("still multiline").mtext;

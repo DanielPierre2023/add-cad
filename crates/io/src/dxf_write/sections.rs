@@ -5,7 +5,7 @@ use super::ctx::{AssocObj, Ctx};
 use super::entity::{entity, hatch_reactors};
 use super::header::{code_page, header_vars, model_ucs};
 use super::layout::{paper_views, record_head, sheet_first, table_head, table_head_x, vport_table};
-use super::objects::{cadcraft_fonts_name, group_obj, mleader_style_obj, scale_list, table_style_obj};
+use super::objects::{group_obj, mleader_style_obj, scale_list, table_style_obj};
 use super::{
     Block, Color, DimStyle, DimVal, Drawing, Entity, EntityKind, EntityStore, Group, HVal, Handle, HashMap, HashSet, Layout, MLeaderStyle, PageSetup,
     Space, TableStyle, Tag, Ucs, Vec2, Vec3, Version, W, dxf_ext,
@@ -16,7 +16,7 @@ struct TableWritePlan<'a> {
     d: &'a Drawing,
     version: Version,
     cx: &'a mut Ctx,
-    ext: cadcraft_geom::Bounds2,
+    ext: add_cad_geom::Bounds2,
     /// The most dash elements a linetype is written with (a DWG's count is one byte); `None`
     /// writes every element.
     max_dashes: Option<usize>,
@@ -102,9 +102,11 @@ fn write_tables(w: &mut W, plan: TableWritePlan<'_>) -> (HashMap<String, String>
         w.i(71, if s.backwards { 2 } else { 0 } | if s.upside_down { 4 } else { 0 });
         w.f(42, 0.2);
         // The built-in font goes out as `txt`, which every reader has, and a Linux font as its
-        // Windows one with portable fonts; CADCraft's own name travels in `CADCRAFT` xdata
-        // (`1000 FONT`, name) so the style reopens with it.
-        let file = if s.font == cadcraft_fonts_name() { "txt" } else { cadcraft_fonts::windows::written_font(&s.font, d.portable_fonts) };
+        // Windows one with portable fonts; ADD CAD's own name travels in `CADCRAFT` xdata
+        // (`1000 FONT`, name) so the style reopens with it. The built-in font travels under its
+        // CADCraft name, so a file reads the same in both programs.
+        let builtin = add_cad_fonts::is_builtin_font(&s.font);
+        let file = if builtin { "txt" } else { add_cad_fonts::windows::written_font(&s.font, d.portable_fonts) };
         w.s(3, file);
         w.s(4, &s.big_font);
         if s.annotative {
@@ -113,7 +115,7 @@ fn write_tables(w: &mut W, plan: TableWritePlan<'_>) -> (HashMap<String, String>
         if file != s.font {
             w.s(1001, dxf_ext::APP);
             w.s(1000, "FONT");
-            w.s(1000, dxf_ext::xdata_str(&s.font));
+            w.s(1000, dxf_ext::xdata_str(if builtin { add_cad_fonts::BUILTIN_FONT_BEFORE_RENAME } else { &s.font }));
         }
     }
     let mut shape_handles: HashMap<String, String> = HashMap::new();
@@ -140,14 +142,14 @@ fn write_tables(w: &mut W, plan: TableWritePlan<'_>) -> (HashMap<String, String>
             *t = Tag::s(340, h.unwrap_or_else(|| fallback_style.clone()));
         }
     }
-    // VIEW: named views (DXF Reference, VIEW). A view's layer state is CADCraft xdata.
+    // VIEW: named views (DXF Reference, VIEW). A view's layer state is ADD CAD xdata.
     let th = table_head(w, "VIEW", d.views.len());
     for v in &d.views {
         record_head(w, "VIEW", &th, "AcDbViewTableRecord");
         w.s(2, &v.name);
         w.i(70, i64::from(v.layout.is_some()));
         w.f(40, v.height);
-        let twist = cadcraft_geom::norm_angle(v.twist);
+        let twist = add_cad_geom::norm_angle(v.twist);
         w.p2(10, dxf_ext::model_center_to_dcs(v.center, twist));
         w.f(41, v.width);
         w.p(11, Vec3::Z);
@@ -218,7 +220,7 @@ fn write_layer_table(w: &mut W, d: &Drawing, states: &mut crate::dxf_layer_state
         let xref = if crate::dxf_xref::dependent(&l.name) { 48 } else { 0 };
         w.i(70, i64::from(l.frozen) | if l.vp_freeze_new { 2 } else { 0 } | if l.locked { 4 } else { 0 } | xref);
         let aci = match l.color {
-            Color::True(rgb) => i64::from(cadcraft_color::nearest_aci(rgb)),
+            Color::True(rgb) => i64::from(add_cad_color::nearest_aci(rgb)),
             c => i64::from(c.to_aci()).clamp(1, 255),
         };
         w.i(62, if l.on { aci } else { -aci });
@@ -230,7 +232,7 @@ fn write_layer_table(w: &mut W, d: &Drawing, states: &mut crate::dxf_layer_state
             w.i(290, 0);
         }
         w.i(370, i64::from(l.lineweight.to_dxf()));
-        let normal = w.pstyles.get(&cadcraft_doc::NORMAL_STYLE.to_ascii_uppercase()).cloned();
+        let normal = w.pstyles.get(&add_cad_doc::NORMAL_STYLE.to_ascii_uppercase()).cloned();
         if let Some(h) = w.pstyles.get(&l.plot_style.trim().to_ascii_uppercase()).cloned().or(normal) {
             w.s(390, h);
         }
@@ -427,10 +429,10 @@ struct LayoutWriteData<'a> {
     model: bool,
 }
 
-/// The plot layout flags (AcDbPlotSettings group 70) for `page`. The bits CADCraft models come
+/// The plot layout flags (AcDbPlotSettings group 70) for `page`. The bits ADD CAD models come
 /// from the page: 2 display plot styles, 4 centred, 128 lineweights, and 16 standard scale where
 /// the scale decides it (scaled to fit: set; a custom scale: clear). The rest are kept as the file
-/// had them (#3227); a page CADCraft made gets 512 (plot paper space last) and 32 (plot with plot
+/// had them (#3227); a page ADD CAD made gets 512 (plot paper space last) and 32 (plot with plot
 /// styles), and 16 when its scale is standard. 1024 ("ModelType", DXF Reference, PLOTSETTINGS
 /// group 70) follows the layout: set for the Model layout, cleared for a paper-space layout even
 /// when the file had it, since it would mark that layout as model space.
@@ -505,7 +507,7 @@ fn write_plot_settings(w: &mut W, d: &Drawing, page: &PageSetup, model: bool) {
     }
     w.i(70, plot_flags);
     // Plot paper units: 1 millimetres, 0 inches (#1058).
-    w.i(72, i64::from(cadcraft_render::paper::page_unit_mm(d, page) == 1.0));
+    w.i(72, i64::from(add_cad_render::paper::page_unit_mm(d, page) == 1.0));
     w.i(73, rotation);
     w.i(74, plot_type);
     w.s(7, &page.plot_style_table);
@@ -584,9 +586,9 @@ fn write_layout_data(w: &mut W, d: &Drawing, ucs_names: &dxf_ext::UcsNames<'_>, 
     if let Some(h) = named.and_then(|u| w.ucss.get(&u.name.to_ascii_uppercase())).cloned() {
         w.s(345, h);
     }
-    // CADCraft xdata: the saved paper-space view (centre, height), and the layout's paper units.
+    // ADD CAD xdata: the saved paper-space view (centre, height), and the layout's paper units.
     // Group 72 cannot carry the choice on its own: 0 means inches, but it is also what earlier
-    // CADCraft versions wrote for a layout that follows MEASUREMENT, and 1 is what a layout that
+    // ADD CAD versions wrote for a layout that follows MEASUREMENT, and 1 is what a layout that
     // inherits a metric MEASUREMENT writes too. PSUNITS keeps the three states apart: 0 inches,
     // 1 millimetres, 2 follows MEASUREMENT (#3249).
     let view = view.filter(|(c, v)| c.x.is_finite() && c.y.is_finite() && v.is_finite());
@@ -595,7 +597,7 @@ fn write_layout_data(w: &mut W, d: &Drawing, ucs_names: &dxf_ext::UcsNames<'_>, 
         Some(true) => Some(1),
         // An inherited imperial layout writes group 72 = 0, which already reads back as
         // inherited; only group 72 = 1 is ambiguous and needs the marker.
-        None if cadcraft_render::paper::page_unit_mm(d, page) == 1.0 => Some(2),
+        None if add_cad_render::paper::page_unit_mm(d, page) == 1.0 => Some(2),
         None => None,
     };
     if view.is_some() || unit_marker.is_some() {
@@ -630,7 +632,7 @@ struct ObjectWritePlan<'a> {
     ps_brs: &'a [(String, String, &'a Layout)],
     layout_handles: &'a [String],
     xrecords: &'a [(&'static str, String, Vec<String>)],
-    scales: &'a [(&'a cadcraft_doc::AnnoScale, String)],
+    scales: &'a [(&'a add_cad_doc::AnnoScale, String)],
     pstyles: &'a [(String, String)],
     table_styles: &'a [TableStyle],
     mleader_styles: &'a [MLeaderStyle],
@@ -825,7 +827,7 @@ fn write_named_objects(w: &mut W, plan: &ObjectWritePlan<'_>) {
         w.group("ACAD_REACTORS", 330, &[pstyle_dict]);
         w.s(330, pstyle_dict.clone());
     }
-    // Parametric constraints and parameters, saved layer states, plot style tables (CADCraft
+    // Parametric constraints and parameters, saved layer states, plot style tables (ADD CAD
     // data).
     for (_, h, chunks) in xrecords {
         w.s(0, "XRECORD");
@@ -1142,7 +1144,7 @@ pub(super) fn tags_kept_for(
     let group_dict = w.h();
     let layout_dict = w.h();
     let table_style_dict = w.h();
-    // CADCraft data in XRECORDs of the named object dictionary: (key, handle, text chunks).
+    // ADD CAD data in XRECORDs of the named object dictionary: (key, handle, text chunks).
     let mut xrecords: Vec<(&str, String, Vec<String>)> = Vec::new();
     // The drawing's own next handle: table records and objects are numbered above it, so
     // reading it back (instead of $HANDSEED) keeps their handles across saves (#495).
@@ -1157,7 +1159,7 @@ pub(super) fn tags_kept_for(
     if let Some(chunks) = dxf_ext::constraint_chunks(&d.constraints, &d.parametric) {
         xrecords.push((dxf_ext::CONSTRAINTS_KEY, w.h(), chunks));
     }
-    // Saved layer states: AutoCAD's dictionary holds those it can, CADCraft's record the others.
+    // Saved layer states: AutoCAD's dictionary holds those it can, ADD CAD's record the others.
     cx.layer_states = crate::dxf_layer_states::Plan::new(&d.layer_states, || w.h());
     if let Some(chunks) = dxf_ext::layer_state_chunks(&crate::dxf_layer_states::own(&d.layer_states)) {
         xrecords.push((dxf_ext::LAYER_STATES_KEY, w.h(), chunks));
@@ -1170,12 +1172,12 @@ pub(super) fn tags_kept_for(
     }
     // The annotation scale list: the ACAD_SCALELIST dictionary of SCALE objects.
     let scale_dict = w.h();
-    let scales: Vec<(&cadcraft_doc::AnnoScale, String)> = d.scales.iter().filter(|s| s.is_valid()).map(|s| (s, w.h())).collect();
+    let scales: Vec<(&add_cad_doc::AnnoScale, String)> = d.scales.iter().filter(|s| s.is_valid()).map(|s| (s, w.h())).collect();
     // Plot style names used by layers and objects (Normal always), each a placeholder object; in
     // a drawing of named plot styles also those of the layers of saved layer states, which name
     // theirs by placeholder.
     let pstyle_dict = w.h();
-    let mut pstyle_names: Vec<String> = vec![cadcraft_doc::NORMAL_STYLE.to_string()];
+    let mut pstyle_names: Vec<String> = vec![add_cad_doc::NORMAL_STYLE.to_string()];
     let mut seen: std::collections::HashSet<String> = pstyle_names.iter().map(|n| n.to_ascii_uppercase()).collect();
     let named_styles = d.header.i64("PSTYLEMODE", 1) == 0;
     let in_states = d.layer_states.iter().filter(|_| named_styles).flat_map(|s| s.layers.iter());
