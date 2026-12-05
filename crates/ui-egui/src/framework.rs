@@ -34,7 +34,7 @@ pub use craft_ui::shell::embed::before_ui;
 
 /// The override variable's prefix: `ADD_CAD_TITLEBAR`.
 #[cfg(not(target_arch = "wasm32"))]
-const PREFIX: craft_window::Prefix = craft_window::Prefix::new("ADD CAD");
+const PREFIX: craft_window::Prefix = craft_window::Prefix::new("ADD_CAD");
 
 /// The scripts of the interface languages, for the font stack.
 static SCRIPTS: I18nScripts = I18nScripts;
