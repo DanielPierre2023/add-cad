@@ -302,7 +302,7 @@ fn a_ucs_name_without_its_ucs_is_not_written() {
         let back = add_cad_io::read_dxf(text.as_bytes()).unwrap();
         (
             group(&header_var(&text, "UCSNAME"), "2").unwrap_or_default().trim().to_string(),
-            text.contains("ADD_CAD_UCSNAME"),
+            text.contains("CADCRAFT_UCSNAME"),
             back.header.str("UCSNAME", ""),
         )
     };

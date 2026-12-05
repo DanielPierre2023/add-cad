@@ -5,7 +5,7 @@ use super::ctx::{AssocObj, Ctx};
 use super::entity::{entity, hatch_reactors};
 use super::header::{code_page, header_vars, model_ucs};
 use super::layout::{paper_views, record_head, sheet_first, table_head, table_head_x, vport_table};
-use super::objects::{add_cad_fonts_name, group_obj, mleader_style_obj, scale_list, table_style_obj};
+use super::objects::{group_obj, mleader_style_obj, scale_list, table_style_obj};
 use super::{
     Block, Color, DimStyle, DimVal, Drawing, Entity, EntityKind, EntityStore, Group, HVal, Handle, HashMap, HashSet, Layout, MLeaderStyle, PageSetup,
     Space, TableStyle, Tag, Ucs, Vec2, Vec3, Version, W, dxf_ext,
@@ -102,9 +102,11 @@ fn write_tables(w: &mut W, plan: TableWritePlan<'_>) -> (HashMap<String, String>
         w.i(71, if s.backwards { 2 } else { 0 } | if s.upside_down { 4 } else { 0 });
         w.f(42, 0.2);
         // The built-in font goes out as `txt`, which every reader has, and a Linux font as its
-        // Windows one with portable fonts; ADD CAD's own name travels in `ADD CAD` xdata
-        // (`1000 FONT`, name) so the style reopens with it.
-        let file = if s.font == add_cad_fonts_name() { "txt" } else { add_cad_fonts::windows::written_font(&s.font, d.portable_fonts) };
+        // Windows one with portable fonts; ADD CAD's own name travels in `CADCRAFT` xdata
+        // (`1000 FONT`, name) so the style reopens with it. The built-in font travels under its
+        // CADCraft name, so a file reads the same in both programs.
+        let builtin = add_cad_fonts::is_builtin_font(&s.font);
+        let file = if builtin { "txt" } else { add_cad_fonts::windows::written_font(&s.font, d.portable_fonts) };
         w.s(3, file);
         w.s(4, &s.big_font);
         if s.annotative {
@@ -113,7 +115,7 @@ fn write_tables(w: &mut W, plan: TableWritePlan<'_>) -> (HashMap<String, String>
         if file != s.font {
             w.s(1001, dxf_ext::APP);
             w.s(1000, "FONT");
-            w.s(1000, dxf_ext::xdata_str(&s.font));
+            w.s(1000, dxf_ext::xdata_str(if builtin { add_cad_fonts::BUILTIN_FONT_BEFORE_RENAME } else { &s.font }));
         }
     }
     let mut shape_handles: HashMap<String, String> = HashMap::new();

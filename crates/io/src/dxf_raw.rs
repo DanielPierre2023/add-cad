@@ -21,7 +21,7 @@ use add_cad_doc::{Drawing, Entity, EntityKind, Handle, RawTag, Unknown};
 use craft_dxf::{SectionRef, Tag, Version};
 
 /// Named object dictionary entries ADD CAD writes itself from its model (plus every key that
-/// starts with `ADD CAD`): they are read into the model, not kept raw. A change that starts
+/// starts with `CADCRAFT`): they are read into the model, not kept raw. A change that starts
 /// modelling another entry adds it here. (An entry the writer writes is also never written
 /// twice: the kept one is left out.)
 const MODELLED_KEYS: &[&str] = &[
@@ -44,7 +44,7 @@ const MODELLED_XDICT_KEYS: &[&str] = &["ACAD_DIMASSOC", "ACAD_LAYERSTATES", "ACA
 
 /// Applications whose xdata ADD CAD reads and writes itself. `ACAD` holds dimension overrides
 /// (DSTYLE) on dimensions and dimension styles; elsewhere it is kept.
-const OWN_APPS: &[&str] = &["ADD CAD", "ACADANNOTATIVE", "ACCMTRANSPARENCY", "ACAECLAYERSTANDARD"];
+const OWN_APPS: &[&str] = &["CADCRAFT", "ACADANNOTATIVE", "ACCMTRANSPARENCY", "ACAECLAYERSTANDARD"];
 
 /// Most objects kept from one file.
 const MAX_OBJECTS: usize = 1_000_000;
@@ -176,7 +176,7 @@ fn is_dictionary(kind: &str) -> bool {
 
 fn modelled_key(key: &str) -> bool {
     let k = up(key);
-    k.starts_with("ADD CAD") || MODELLED_KEYS.contains(&k.as_str())
+    k.starts_with("CADCRAFT") || MODELLED_KEYS.contains(&k.as_str())
 }
 
 /// The roles of a file's handles (see [`ForeignKey`]): table records and tables by type and

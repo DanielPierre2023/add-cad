@@ -148,7 +148,7 @@ fn marked_file_with_handle_less_block_entity() -> String {
      0\nLINE\n5\n100\n8\n0\n10\n10.0\n20\n0.0\n30\n0.0\n11\n11.0\n21\n0.0\n31\n0.0\n\
      0\nENDSEC\n\
      0\nSECTION\n2\nOBJECTS\n\
-     0\nXRECORD\n5\n300\n100\nAcDbXrecord\n3\nADD_CAD_HANDSEED\n1\n1000\n\
+     0\nXRECORD\n5\n300\n100\nAcDbXrecord\n3\nCADCRAFT_HANDSEED\n1\n1000\n\
      0\nENDSEC\n0\nEOF\n"
         .to_string()
 }
@@ -174,7 +174,7 @@ fn file_with_reserved_band_entities(marked: bool) -> String {
     let band = format!("{:X}", add_cad_doc::HANDLE_LIMIT);
     let objects = if marked {
         "0\nSECTION\n2\nOBJECTS\n\
-         0\nXRECORD\n5\n300\n100\nAcDbXrecord\n3\nADD_CAD_HANDSEED\n1\n1000\n\
+         0\nXRECORD\n5\n300\n100\nAcDbXrecord\n3\nCADCRAFT_HANDSEED\n1\n1000\n\
          0\nENDSEC\n"
     } else {
         ""

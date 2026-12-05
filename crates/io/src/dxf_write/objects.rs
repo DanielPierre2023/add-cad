@@ -132,7 +132,3 @@ pub(super) fn scale_list(w: &mut W, scales: &[(&add_cad_doc::AnnoScale, String)]
         w.i(290, i64::from(add_cad_doc::same_factor(s.factor(), 1.0)));
     }
 }
-
-pub(super) fn add_cad_fonts_name() -> &'static str {
-    "ADD CAD Stroke"
-}

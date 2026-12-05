@@ -10,7 +10,7 @@
 //! placeholder object in group 390), transparency (440: 0 opaque, else `0x02000000 | alpha`) and,
 //! for a true colour, 92 (`0xC2RRGGBB`).
 //!
-//! States AutoCAD's dictionary can't hold stay in ADD CAD's own record (`ADD_CAD_LAYERSTATES`):
+//! States AutoCAD's dictionary can't hold stay in ADD CAD's own record (`CADCRAFT_LAYERSTATES`):
 //! the view layer snapshots (`*VIEW name`), and a name that repeats an earlier one in another
 //! case: AutoCAD 2024 opens the entries `S` and `s` of one dictionary as one state, named as the
 //! first entry and holding the last one's record (measured), and so does the reader here.

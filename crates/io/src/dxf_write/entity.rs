@@ -842,7 +842,7 @@ fn mleader_fallback(w: &mut W, d: &Drawing, e: &Entity, m: &MLeader, owner: &str
 /// A hatch's gradient fill (DXF Reference, HATCH group codes 450–470): two-colour gradient
 /// with its rotation (radians), shift (0 = centered, 1 = shifted) and per-colour 463 records
 /// carrying ACI (63) and, for true colours, the RGB value (421). Those groups belong to R2004+
-/// files, so the same gradient also travels as `ADD CAD` xdata, which survives this R2000
+/// files, so the same gradient also travels as `CADCRAFT` xdata, which survives this R2000
 /// file's conversion to DWG (where the native fields don't exist).
 fn gradient(w: &mut W, g: &Gradient) {
     w.i(450, 1);
@@ -903,11 +903,11 @@ fn extrusion(w: &mut W, e: &Entity) {
     }
 }
 
-/// Hatch origin and background colour as `ADD CAD` xdata: `1000 HATCH`, the origin as a
+/// Hatch origin and background colour as `CADCRAFT` xdata: `1000 HATCH`, the origin as a
 /// world position (`1011`, moved with the hatch by other programs) and the background colour
 /// name (`1000`, empty for none). The DXF Reference has no HATCH groups for either: other
 /// readers get the origin through the pattern lines' base points (43/44), the background isn't
-/// carried. Appended to the gradient's `ADD CAD` xdata when there is one.
+/// carried. Appended to the gradient's `CADCRAFT` xdata when there is one.
 fn hatch_xdata(w: &mut W, h: &Hatch) {
     if h.origin == Vec2::ZERO && h.background.is_none() {
         return;

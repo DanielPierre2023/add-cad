@@ -184,7 +184,7 @@ fn without_add_cad_xdata(text: &str) -> String {
     let mut skipping = false;
     for (c, v) in pairs(text) {
         if c == 1001 {
-            skipping = v == "ADD CAD";
+            skipping = v == "CADCRAFT";
         } else if c < 1000 {
             skipping = false;
         }

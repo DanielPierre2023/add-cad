@@ -65,7 +65,7 @@ fn plot_paper_units_round_trip_through_dxf() {
     metric.header.set_i64("MEASUREMENT", 1);
     let written = write_dxf(&metric);
     let text = written
-        .replace("1001\r\nADD CAD\r\n1000\r\nPSUNITS\r\n1002\r\n{\r\n1070\r\n2\r\n1002\r\n}\r\n", "")
+        .replace("1001\r\nCADCRAFT\r\n1000\r\nPSUNITS\r\n1002\r\n{\r\n1070\r\n2\r\n1002\r\n}\r\n", "")
         .replace("\r\n 72\r\n1\r\n", "\r\n 72\r\n0\r\n");
     assert_ne!(text, written, "the layouts' 72 = 1 became 0");
     let back = read(text.as_bytes(), "old.dxf").unwrap();

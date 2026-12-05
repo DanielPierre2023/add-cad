@@ -14,7 +14,7 @@ pub(super) fn annotative_xdata(w: &mut W) {
     w.s(1002, "}");
 }
 
-/// Override (`ACAD` DSTYLE) and associativity (`ADD CAD` ASSOC) xdata of a dimension.
+/// Override (`ACAD` DSTYLE) and associativity (`CADCRAFT` ASSOC) xdata of a dimension.
 pub(super) fn dim_xdata(w: &mut W, dm: &Dimension, cx: &Ctx) {
     let mut ov = W {
         t: Vec::new(),

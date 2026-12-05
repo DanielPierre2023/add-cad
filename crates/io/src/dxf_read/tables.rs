@@ -67,10 +67,11 @@ fn annotative(tags: &[Tag]) -> bool {
     list.iter().filter(|t| t.code == 1070).nth(1).is_some_and(|t| t.i64() != 0)
 }
 
-/// A text style's font: ADD CAD's own font name from `ADD CAD` xdata (`1000 FONT`, name)
+/// A text style's font: ADD CAD's own font name from `CADCRAFT` xdata (`1000 FONT`, name)
 /// while the font file is still the `txt` or Windows font written for other readers; the TrueType
 /// family of the style's `ACAD` xdata (`1000` typeface) when it has no font file (how AutoCAD
-/// stores TrueType styles); otherwise the file.
+/// stores TrueType styles); otherwise the file. The built-in font, which files name as CADCraft
+/// did, takes its name here.
 fn style_font(tags: &[Tag], file: String) -> String {
     if file.trim().is_empty()
         && let Some(face) =
@@ -86,7 +87,13 @@ fn style_font(tags: &[Tag], file: String) -> String {
     let stem = file.trim().to_ascii_lowercase();
     let base = stem.rsplit(['/', '\\']).next().unwrap_or_default();
     match own {
-        Some(name) if !name.trim().is_empty() && (stem == "txt" || stem == "txt.shx" || windows_font(&name) == Some(base)) => name,
+        Some(name) if !name.trim().is_empty() && (stem == "txt" || stem == "txt.shx" || windows_font(&name) == Some(base)) => {
+            if add_cad_fonts::is_builtin_font(&name) {
+                add_cad_fonts::BUILTIN_FONT.to_string()
+            } else {
+                name
+            }
+        }
         _ => file,
     }
 }

@@ -1711,7 +1711,7 @@ fn oversized_dwg_and_dxf_are_rejected_early() {
     // Lines that aren't even group codes: the size is reported before anything is parsed.
     let text = "not a group code\nx\n".repeat(60);
     let e = craft_dxf::parse_with_limit(text.as_bytes(), 50).unwrap_err();
-    assert_eq!(e.to_string(), "drawing too large: 60 DXF group codes, more than the 50 ADD CAD reads (set ADD_CAD_MAX_DXF_TAGS to read more)");
+    assert_eq!(e.to_string(), "drawing too large: 60 DXF group codes, more than the 50 CADCraft reads (set CADCRAFT_MAX_DXF_TAGS to read more)");
 }
 
 #[test]
@@ -1832,7 +1832,7 @@ fn dimension_associativity_roundtrips() {
     let mut skipping = false;
     for t in tags {
         if t.code == 1001 {
-            skipping = t.str() == "ADD CAD";
+            skipping = t.str() == "CADCRAFT";
         } else if t.code < 1000 {
             skipping = false;
         }
@@ -1937,7 +1937,7 @@ fn polyline_vertex_dimensions_round_trip_by_segment() {
     let mut in_ref = false;
     for mut t in tags {
         if t.code == 1001 {
-            skipping = t.str() == "ADD CAD";
+            skipping = t.str() == "CADCRAFT";
         } else if t.code < 1000 {
             skipping = false;
         }
@@ -2022,7 +2022,7 @@ fn constraints_and_parameters_roundtrip_exactly() {
     let mut d = Drawing::new_imperial();
     let (constraints, parametric) = parametric_sample(&mut d);
     let text = write_dxf(&d);
-    assert!(text.contains("ADD_CAD_CONSTRAINTS") && text.contains("XRECORD"));
+    assert!(text.contains("CADCRAFT_CONSTRAINTS") && text.contains("XRECORD"));
     assert!(!text.contains("\\U+0041"), "no DXF unicode escape may appear in the payload");
     let back = read_dxf(text.as_bytes()).unwrap();
     assert_eq!(back.constraints, constraints);
@@ -2031,7 +2031,7 @@ fn constraints_and_parameters_roundtrip_exactly() {
     assert_eq!(again.constraints, constraints);
     assert_eq!(again.parametric, parametric);
     // Drawings without parametric data carry no record.
-    assert!(!write_dxf(&Drawing::new_imperial()).contains("ADD_CAD_CONSTRAINTS"));
+    assert!(!write_dxf(&Drawing::new_imperial()).contains("CADCRAFT_CONSTRAINTS"));
 }
 
 #[test]
@@ -2054,7 +2054,7 @@ fn layer_states_roundtrip_next_to_constraints() {
     d.layer_states.push(LayerState::new("All off", off, ""));
     let text = write_dxf(&d);
     // AutoCAD's dictionary holds both states; ADD CAD's record isn't needed.
-    assert!(text.contains("ACAD_LAYERSTATES") && !text.contains("ADD_CAD_LAYERSTATES"));
+    assert!(text.contains("ACAD_LAYERSTATES") && !text.contains("CADCRAFT_LAYERSTATES"));
     let back = read_dxf(text.as_bytes()).unwrap();
     assert_eq!(back.layer_states, d.layer_states);
     assert_eq!(back.constraints, constraints);
@@ -2063,7 +2063,7 @@ fn layer_states_roundtrip_next_to_constraints() {
     assert_eq!(read(&write(&d, "x.dwg").unwrap(), "x.dwg").unwrap().layer_states, d.layer_states);
     // Drawings without saved layer states carry neither.
     let none = write_dxf(&Drawing::new_imperial());
-    assert!(!none.contains("ADD_CAD_LAYERSTATES") && !none.contains("ACAD_LAYERSTATES"));
+    assert!(!none.contains("CADCRAFT_LAYERSTATES") && !none.contains("ACAD_LAYERSTATES"));
 }
 
 fn table_sample() -> Table {
@@ -2817,11 +2817,11 @@ fn hostile_extension_data_never_panics() {
         ent("0\nDIMENSION\n70\n0\n1001\nACAD\n1000\nDSTYLE\n1002\n{\n1070\n40\n1000\nnot a number\n1070\n271\n1070\n32767\n1070\n342\n1005\nZZZZ\n1070\n278\n1070\n-5\n1070\n176\n1070\n-32000\n1070\n9999\n1040\n1e308\n1002\n}\n"),
         ent("0\nDIMENSION\n70\n0\n1001\nACAD\n1000\nDSTYLE\n1002\n}\n1002\n{\n1002\n{\n"),
         // ASSOC: malformed links, missing handles, huge vertex index, nested braces.
-        ent("0\nDIMENSION\n70\n1\n1001\nADD CAD\n1000\nASSOC\n1002\n{\n1002\n{\n1000\np13\n1070\n6\n1071\n-1\n1002\n}\n1002\n{\n1000\nbogus\n1005\n1\n1070\n0\n1002\n}\n1002\n{\n1000\np14\n1005\nFFFFFFFFFFFFFFFFFFFF\n1070\n4\n1002\n}\n1002\n{\n1000\np14\n1005\n2A\n1070\n6\n1071\n2147483647\n1002\n}\n"),
-        ent("0\nDIMENSION\n70\n0\n1001\nADD CAD\n1000\nASSOC\n1002\n{\n1002\n{\n1002\n{\n1002\n{\n"),
+        ent("0\nDIMENSION\n70\n1\n1001\nCADCRAFT\n1000\nASSOC\n1002\n{\n1002\n{\n1000\np13\n1070\n6\n1071\n-1\n1002\n}\n1002\n{\n1000\nbogus\n1005\n1\n1070\n0\n1002\n}\n1002\n{\n1000\np14\n1005\nFFFFFFFFFFFFFFFFFFFF\n1070\n4\n1002\n}\n1002\n{\n1000\np14\n1005\n2A\n1070\n6\n1071\n2147483647\n1002\n}\n"),
+        ent("0\nDIMENSION\n70\n0\n1001\nCADCRAFT\n1000\nASSOC\n1002\n{\n1002\n{\n1002\n{\n1002\n{\n"),
         // Tables: enormous or negative counts, cells without bodies, spans past the edge.
         ent("0\nACAD_TABLE\n2\n*T1\n100\nAcDbTable\n91\n999999999\n92\n999999999\n171\n1\n0\nACAD_TABLE\n100\nAcDbTable\n91\n-4\n92\n3\n171\n"),
-        ent("0\nACAD_TABLE\n100\nAcDbTable\n91\n2\n92\n2\n141\nnan\n142\n-1\n171\n1\n173\n1\n175\n99999\n176\n-3\n1\nx\n171\n171\n171\n171\n171\n2\nzzz\n1001\nADD CAD\n1000\nTABLE\n1040\n-1\n"),
+        ent("0\nACAD_TABLE\n100\nAcDbTable\n91\n2\n92\n2\n141\nnan\n142\n-1\n171\n1\n173\n1\n175\n99999\n176\n-3\n1\nx\n171\n171\n171\n171\n171\n2\nzzz\n1001\nCADCRAFT\n1000\nTABLE\n1040\n-1\n"),
         // Cell text heights (140): junk, huge, unbalanced value block.
         ent("0\nACAD_TABLE\n100\nAcDbTable\n91\n1\n92\n3\n171\n1\n140\nnan\n171\n1\n140\n-5\n301\nCELL_VALUE\n140\n1e308\n171\n1\n304\nACVALUE_END\n140\n1e999\n1\nx\n"),
         // DIMASSOC pointing at nothing, or at a non-dimension.
@@ -2831,10 +2831,10 @@ fn hostile_extension_data_never_panics() {
             "0\nSECTION\n2\nOBJECTS\n0\nDIMASSOC\n100\nAcDbDimAssoc\n330\n11\n90\n-1\n1\nAcDbOsnapPointRef\n72\n1\n331\n10\n1\nAcDbOsnapPointRef\n72\n6\n331\n10\n332\n99\n1\n1\n1\n0\nDIMASSOC\n100\nAcDbDimAssoc\n330\n10\n90\n3\n0\nDIMASSOC\n0\nENDSEC\n0\nEOF\n"
         ),
         // Constraint record: garbage, wrong version, deep nesting, unterminated.
-        obj("0\nDICTIONARY\n5\nC\n3\nADD_CAD_CONSTRAINTS\n350\nD\n0\nXRECORD\n5\nD\n1\n{\"version\":1,\"constraints\":[{\"id\":1,\"kind\":\"nope\"}]}\n"),
-        obj(&format!("0\nDICTIONARY\n3\nADD_CAD_CONSTRAINTS\n350\nD\n0\nXRECORD\n5\nD\n1\n{}\n", "[".repeat(5000))),
-        obj("0\nDICTIONARY\n3\nADD_CAD_CONSTRAINTS\n350\nD\n3\nX\n0\nXRECORD\n5\nD\n1\n{\"version\":99}\n"),
-        obj("0\nDICTIONARY\n3\nADD_CAD_CONSTRAINTS\n0\nXRECORD\n1\n{\"version\":1,\n"),
+        obj("0\nDICTIONARY\n5\nC\n3\nCADCRAFT_CONSTRAINTS\n350\nD\n0\nXRECORD\n5\nD\n1\n{\"version\":1,\"constraints\":[{\"id\":1,\"kind\":\"nope\"}]}\n"),
+        obj(&format!("0\nDICTIONARY\n3\nCADCRAFT_CONSTRAINTS\n350\nD\n0\nXRECORD\n5\nD\n1\n{}\n", "[".repeat(5000))),
+        obj("0\nDICTIONARY\n3\nCADCRAFT_CONSTRAINTS\n350\nD\n3\nX\n0\nXRECORD\n5\nD\n1\n{\"version\":99}\n"),
+        obj("0\nDICTIONARY\n3\nCADCRAFT_CONSTRAINTS\n0\nXRECORD\n1\n{\"version\":1,\n"),
         // Table styles with junk numbers; DIMSTYLE with junk and dangling handles.
         obj("0\nDICTIONARY\n3\nS\n350\nE\n0\nTABLESTYLE\n5\nE\n40\n-7\n140\n0\n280\n9\n"),
         "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nDIMSTYLE\n0\nDIMSTYLE\n2\nX\n271\n99999\n340\nBAD\n342\n0\n343\nFFFF\n176\n70000\n278\n0\n278\n1114112\n77\n-1\n1001\nAcadAnnotative\n1000\nAnnotativeData\n1002\n{\n0\nSTYLE\n2\nS\n70\n-1\n71\n99999\n0\nENDTAB\n0\nENDSEC\n0\nEOF\n".to_string(),
@@ -3190,9 +3190,9 @@ fn hostile_gradient_groups_never_panic() {
         hatch("450\n-7\n470\nX\n"),
         hatch("421\n255\n63\n1\n463\n0\n450\n1\n470\nLINEAR\n"),
         // Xdata: missing values, junk colour names, huge numbers.
-        hatch("1001\nADD CAD\n1000\nGRADIENT\n"),
-        hatch("1001\nADD CAD\n1000\nGRADIENT\n1000\nX\n1040\n1e308\n1070\n-1\n1000\nnot a colour\n1000\n999,999,999\n"),
-        hatch("1001\nADD CAD\n1000\nGRADIENT\n1040\nnan\n1001\nACAD\n1000\n\n"),
+        hatch("1001\nCADCRAFT\n1000\nGRADIENT\n"),
+        hatch("1001\nCADCRAFT\n1000\nGRADIENT\n1000\nX\n1040\n1e308\n1070\n-1\n1000\nnot a colour\n1000\n999,999,999\n"),
+        hatch("1001\nCADCRAFT\n1000\nGRADIENT\n1040\nnan\n1001\nACAD\n1000\n\n"),
     ];
     for t in &cases {
         let d = read(t.as_bytes(), "x.dxf").unwrap();

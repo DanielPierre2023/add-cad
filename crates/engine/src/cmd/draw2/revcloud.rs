@@ -23,7 +23,7 @@ fn default_arc_len(s: &Session) -> f64 {
 
 /// Maximum arc length remembered between REVCLOUD runs (ADD CAD-only state, not an AutoCAD variable); never below `min`.
 fn default_max_arc_len(s: &Session, min: f64) -> f64 {
-    s.doc().ok().map_or(min, |d| d.header.f64("ADD_CAD_REVCLOUDMAXARCLEN", min)).max(min)
+    s.doc().ok().map_or(min, |d| d.header.f64("CADCRAFT_REVCLOUDMAXARCLEN", min)).max(min)
 }
 
 /// Bulged closed polyline vertices for a revision cloud around `boundary`.
@@ -266,7 +266,7 @@ impl Interactive for RevcloudM {
                 let max = self.max_arc_len;
                 let d = s.doc_mut()?;
                 d.header.set_f64("REVCLOUDARCLEN", v);
-                d.header.set_f64("ADD_CAD_REVCLOUDMAXARCLEN", max);
+                d.header.set_f64("CADCRAFT_REVCLOUDMAXARCLEN", max);
             }
             self.asking_arc = false;
             self.asking_max = true;
@@ -276,7 +276,7 @@ impl Interactive for RevcloudM {
             if let Input::Text(t) = &i {
                 let v = number(t).filter(|v| *v >= self.arc_len).ok_or_else(|| other("Requires a value not less than the minimum arc length."))?;
                 self.max_arc_len = v;
-                s.doc_mut()?.header.set_f64("ADD_CAD_REVCLOUDMAXARCLEN", v);
+                s.doc_mut()?.header.set_f64("CADCRAFT_REVCLOUDMAXARCLEN", v);
             }
             self.asking_max = false;
             return Ok(Step::Continue);

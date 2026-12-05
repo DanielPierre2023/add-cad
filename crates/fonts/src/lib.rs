@@ -35,6 +35,15 @@ pub use craft_fonts::{CRAFT_FONTS, CraftFont};
 
 /// Name of the built-in font.
 pub const BUILTIN_FONT: &str = "ADD CAD Stroke";
+/// The built-in font's name in CADCraft. A drawing saved there names it this way, and DXF and DWG
+/// files keep carrying this name, so both programs open them with the built-in font.
+pub const BUILTIN_FONT_BEFORE_RENAME: &str = "CADCraft Stroke";
+
+/// Whether `name` is the built-in font, by its name here or in CADCraft (any case).
+pub fn is_builtin_font(name: &str) -> bool {
+    let n = name.trim();
+    n.eq_ignore_ascii_case(BUILTIN_FONT) || n.eq_ignore_ascii_case(BUILTIN_FONT_BEFORE_RENAME)
+}
 
 /// One laid-out run of text: strokes in local coordinates (baseline at y = 0, x from 0).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -346,7 +355,7 @@ impl TextFont {
             return TextFont::Outline(f);
         }
         let n = font.trim();
-        let builtin = n.is_empty() || n.eq_ignore_ascii_case(BUILTIN_FONT);
+        let builtin = n.is_empty() || is_builtin_font(n);
         let alt = ttf::font_alt();
         let (alt_main, alt_big) = alt.split_once(',').map_or((alt.as_str(), ""), |(a, b)| (a.trim(), b.trim()));
         let main = if builtin { None } else { shx::find(n).or_else(|| shx::find(alt_main)) };

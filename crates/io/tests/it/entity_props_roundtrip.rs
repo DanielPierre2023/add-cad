@@ -210,6 +210,7 @@ fn builtin_font_name_roundtrips_and_other_readers_get_txt() {
     let standard = table + g.iter().skip(table).position(|(c, v)| *c == 2 && v == "Standard").expect("Standard style");
     let file = g.iter().skip(standard).find(|(c, _)| *c == 3).map(|(_, v)| v.as_str());
     assert_eq!(file, Some("txt"), "font file group stays a file other readers have");
+    assert!(text.contains("CADCraft Stroke") && !text.contains("ADD CAD Stroke"), "the file names the built-in font as CADCraft does");
     let r = read_dxf(text.as_bytes()).expect("reopen");
     let font = |n: &str| r.text_styles.iter().find(|s| s.name == n).map(|s| s.font.clone());
     assert_eq!(font("Standard").as_deref(), Some("ADD CAD Stroke"));

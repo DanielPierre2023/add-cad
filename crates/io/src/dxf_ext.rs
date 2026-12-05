@@ -4,9 +4,9 @@
 //! ADD CAD-owned payloads (exact associativity, table flags, hatch gradients, parametric
 //! constraints).
 //!
-//! ADD CAD's own data lives under the registered application `ADD CAD` (xdata) and the
-//! named-object-dictionary entries `ADD_CAD_CONSTRAINTS`, `ADD_CAD_LAYERSTATES`,
-//! `ADD_CAD_PLOTSTYLES`, `ADD_CAD_HANDSEED` and `ADD_CAD_MLEADERSTYLE` (XRECORDs). Other
+//! ADD CAD's own data lives under the registered application `CADCRAFT` (xdata) and the
+//! named-object-dictionary entries `CADCRAFT_CONSTRAINTS`, `CADCRAFT_LAYERSTATES`,
+//! `CADCRAFT_PLOTSTYLES`, `CADCRAFT_HANDSEED` and `CADCRAFT_MLEADERSTYLE` (XRECORDs). Other
 //! readers keep or ignore them.
 
 use std::collections::HashMap;
@@ -19,25 +19,25 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Registered application name of ADD CAD's extended data.
-pub(crate) const APP: &str = "ADD CAD";
+pub(crate) const APP: &str = "CADCRAFT";
 /// Named-object-dictionary key of the constraint XRECORD.
-pub(crate) const CONSTRAINTS_KEY: &str = "ADD_CAD_CONSTRAINTS";
+pub(crate) const CONSTRAINTS_KEY: &str = "CADCRAFT_CONSTRAINTS";
 /// Named-object-dictionary key of the saved layer states XRECORD.
-pub(crate) const LAYER_STATES_KEY: &str = "ADD_CAD_LAYERSTATES";
+pub(crate) const LAYER_STATES_KEY: &str = "CADCRAFT_LAYERSTATES";
 /// Named-object-dictionary key of the drawing's plot style tables XRECORD.
-pub(crate) const PLOT_STYLES_KEY: &str = "ADD_CAD_PLOTSTYLES";
+pub(crate) const PLOT_STYLES_KEY: &str = "CADCRAFT_PLOTSTYLES";
 /// Named-object-dictionary key of the annotative scaling XRECORD.
-pub(crate) const ANNOTATION_KEY: &str = "ADD_CAD_ANNOTATION";
+pub(crate) const ANNOTATION_KEY: &str = "CADCRAFT_ANNOTATION";
 /// Named-object-dictionary key of the plot style names dictionary (DXF Reference): its entries
 /// name `ACDBPLACEHOLDER` objects, and layers and objects point at them with group 390.
 pub(crate) const PLOT_STYLE_NAMES_KEY: &str = "ACAD_PLOTSTYLENAME";
 /// Named-object-dictionary key of the XRECORD holding the drawing's next entity handle (hex).
-pub(crate) const HANDSEED_KEY: &str = "ADD_CAD_HANDSEED";
+pub(crate) const HANDSEED_KEY: &str = "CADCRAFT_HANDSEED";
 /// Named-object-dictionary key of the XRECORD holding the current multileader style.
-pub(crate) const MLEADER_STYLE_KEY: &str = "ADD_CAD_MLEADERSTYLE";
+pub(crate) const MLEADER_STYLE_KEY: &str = "CADCRAFT_MLEADERSTYLE";
 /// Named-object-dictionary key of the XRECORD holding model space's current UCS name ($UCSNAME,
 /// which the DWG bridge drops).
-pub(crate) const UCS_NAME_KEY: &str = "ADD_CAD_UCSNAME";
+pub(crate) const UCS_NAME_KEY: &str = "CADCRAFT_UCSNAME";
 
 /// Whether the UCS at `origin` with axes `x`, `y` is exactly the named UCS `u` (to rounding):
 /// only then is the current UCS still that named one, read or written. The origin may differ by
@@ -215,7 +215,7 @@ pub(crate) const DIMPOST: i32 = 3;
 /// Variables newer than R2000: DIMFXL, DIMJOGANG, DIMTFILL, DIMTFILLCLR, DIMARCSYM, DIMFXLON,
 /// DIMLTYPE, DIMLTEX1, DIMLTEX2. Files of a variable's [`newer_since`] version or later get it as
 /// a DIMSTYLE group (R2004, and R2007 for DIMTFILL and DIMTFILLCLR); older files get it in a
-/// style's `ADD CAD` "DIMVARS" xdata (`1070 <code>` then the value, like DSTYLE) instead of a
+/// style's `CADCRAFT` "DIMVARS" xdata (`1070 <code>` then the value, like DSTYLE) instead of a
 /// group an older reader doesn't expect. The reader takes both.
 pub(crate) const NEWER_CODES: &[i32] = &[49, 50, 69, 70, 90, 290, 345, 346, 347];
 /// The first version with [`NEWER_CODES`] as DIMSTYLE groups, except DIMTFILL and DIMTFILLCLR
@@ -454,7 +454,7 @@ pub(crate) fn read_dstyle(
     read_dimvar_list(xdata_list(xdata(tags, "ACAD"), "DSTYLE"), styles, blocks, ltypes)
 }
 
-/// A style's [`NEWER_CODES`] variables from its `ADD CAD` "DIMVARS" xdata.
+/// A style's [`NEWER_CODES`] variables from its `CADCRAFT` "DIMVARS" xdata.
 pub(crate) fn read_newer_dimvars(
     tags: &[Tag],
     styles: &HashMap<String, String>,
@@ -698,7 +698,7 @@ pub(crate) fn read_assoc(tags: &[Tag]) -> Vec<DimAssoc> {
     out
 }
 
-/// The parametric payload stored in the `ADD_CAD_CONSTRAINTS` XRECORD.
+/// The parametric payload stored in the `CADCRAFT_CONSTRAINTS` XRECORD.
 #[derive(Serialize, Deserialize)]
 struct Payload {
     version: u32,
@@ -777,7 +777,7 @@ pub(crate) fn read_array(tags: &[Tag]) -> Option<ArrayParams> {
     p.is_valid().then_some(p)
 }
 
-/// The saved layer states stored in the `ADD_CAD_LAYERSTATES` XRECORD.
+/// The saved layer states stored in the `CADCRAFT_LAYERSTATES` XRECORD.
 #[derive(Serialize, Deserialize)]
 struct LayerStatesPayload {
     version: u32,
@@ -807,7 +807,7 @@ pub(crate) fn parse_layer_states(text: &str) -> Option<Vec<LayerState>> {
     Some(p.states)
 }
 
-/// The drawing's plot style tables stored in the `ADD_CAD_PLOTSTYLES` XRECORD.
+/// The drawing's plot style tables stored in the `CADCRAFT_PLOTSTYLES` XRECORD.
 #[derive(Serialize, Deserialize)]
 struct PlotStylesPayload {
     version: u32,
@@ -837,7 +837,7 @@ pub(crate) fn parse_plot_styles(text: &str) -> Option<Vec<PlotStyleTable>> {
     Some(p.tables.into_iter().map(PlotStyleTable::sanitized).filter(|t| !t.name.is_empty()).collect())
 }
 
-/// Annotative scaling stored in the `ADD_CAD_ANNOTATION` XRECORD: the current annotation scale
+/// Annotative scaling stored in the `CADCRAFT_ANNOTATION` XRECORD: the current annotation scale
 /// (CANNOSCALE), ANNOALLVISIBLE, the annotative blocks and the scales each annotative object
 /// supports, by handle. The DXF Reference doesn't document how objects refer to their scales,
 /// so this is ADD CAD's own record; the scale list itself is the standard `ACAD_SCALELIST`.

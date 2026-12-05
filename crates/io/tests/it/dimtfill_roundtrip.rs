@@ -1,5 +1,5 @@
 //! DIMTFILL (group 69) and DIMTFILLCLR (group 70) survive DXF: as DIMSTYLE groups from R2007,
-//! after the record's own flags (also 70) and only when set, and in the style's `ADD CAD`
+//! after the record's own flags (also 70) and only when set, and in the style's `CADCRAFT`
 //! "DIMVARS" xdata in older files. The `*D` block of a dimension with DIMTFILL 2 holds the background as a SOLID.
 
 use add_cad_color::Color;
