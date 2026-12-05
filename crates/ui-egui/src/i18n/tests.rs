@@ -274,6 +274,7 @@ fn assert_additional_locale_aliases() {
         ("el", &["el", "el-GR", "el_GR.UTF-8", "EL-cy"]),
         ("ka", &["ka", "ka-GE", "ka_GE.UTF-8", "KA-ge", " ka-GE "]),
         ("ta", &["ta", "ta-IN", "ta_IN.UTF-8", "TA-in", " ta-LK ", "ta-SG", "ta_MY.UTF-8"]),
+        ("ro", &["ro", "ro-RO", "ro_RO.UTF-8", "RO-md", " ro-RO "]),
         ("zh", &["zh", "zh-CN"]),
     ] {
         for tag in tags {
@@ -714,6 +715,15 @@ fn bosnian_counts_take_one_few_other() {
     assert_eq!(forms, [2, 0, 1, 1, 2, 2, 2, 2, 0, 1, 2, 2]);
     assert_eq!(Preference::parse("bs"), Some(Preference::Bosnian));
     assert_eq!(Preference::Bosnian.native_name(), "Bosanski");
+}
+
+/// Romanian counts: 1 `one`; 0, 2–19 and 101–119 `few`; 20–100 and the like `other`.
+#[test]
+fn romanian_counts_take_one_few_other() {
+    let forms: Vec<usize> = [0, 1, 2, 19, 20, 21, 100, 101, 102, 119, 120, 201].into_iter().map(plural_ro).collect();
+    assert_eq!(forms, [1, 0, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1]);
+    assert_eq!(Preference::parse("ro"), Some(Preference::Romanian));
+    assert_eq!(Preference::Romanian.native_name(), "Română");
 }
 
 /// Tamil counts take the English forms (one, other). Tamil shows only with a font that has its
