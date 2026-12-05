@@ -140,6 +140,10 @@ const BUILTIN: [(&str, PlotOutput, &str); 3] = [
     ("ADD CAD SVG", PlotOutput::Svg, "Vector SVG image"),
 ];
 
+/// The built-in devices' names in CADCraft, in `BUILTIN` order: a drawing saved there names its
+/// device this way and keeps it.
+const BUILTIN_BEFORE_RENAME: [&str; 3] = ["CADCraft PDF", "CADCraft PNG", "CADCraft SVG"];
+
 /// A page setup's "no device" name.
 const NO_DEVICE: &str = "None";
 
@@ -202,7 +206,8 @@ pub fn find_device(name: &str) -> Option<PlotterConfig> {
     if n.is_empty() || n.eq_ignore_ascii_case(NO_DEVICE) {
         return None;
     }
-    if let Some((b, o, d)) = BUILTIN.iter().find(|(b, _, _)| b.eq_ignore_ascii_case(n)) {
+    let renamed = BUILTIN_BEFORE_RENAME.iter().position(|old| old.eq_ignore_ascii_case(n)).and_then(|i| BUILTIN.get(i));
+    if let Some((b, o, d)) = renamed.or_else(|| BUILTIN.iter().find(|(b, _, _)| b.eq_ignore_ascii_case(n))) {
         return Some(builtin(b, *o, d));
     }
     let st = store();

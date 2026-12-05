@@ -38,13 +38,25 @@ fn plotted(r: Value) -> Value {
 }
 
 #[test]
+/// A drawing saved by CADCraft names the built-in devices as CADCraft did; each still resolves
+/// to the same output.
+fn built_in_devices_resolve_by_their_names_before_the_rename() {
+    let mut s = session();
+    for (old, output) in [("CADCraft PDF", "pdf"), ("cadcraft png", "png"), ("CADCraft SVG", "svg")] {
+        let d = s.execute("plottermanager", &json!({"action": "get", "name": old})).unwrap();
+        assert!(d["builtin"].as_bool().unwrap(), "{old}");
+        assert_eq!(d["output"], output, "{old}");
+    }
+}
+
+#[test]
 /// PLOTTERMANAGER creates, edits, saves, loads and deletes user devices; built-ins are fixed,
 /// duplicate names and papers with margins larger than the page are refused.
 fn manage_devices() {
     let mut s = session();
     let n = names(&mut s);
     assert_eq!(n[..3], ["ADD CAD PDF", "ADD CAD PNG", "ADD CAD SVG"], "built-in devices first");
-    let pdf = s.execute("plottermanager", &json!({"action": "get", "name": "add-cad pdf"})).unwrap();
+    let pdf = s.execute("plottermanager", &json!({"action": "get", "name": "add cad pdf"})).unwrap();
     assert!(pdf["builtin"].as_bool().unwrap());
     let papers = pdf["papers"].as_array().unwrap();
     assert!(papers.iter().any(|p| p["name"] == "ISO B1 (707.00 x 1000.00 MM)"));
