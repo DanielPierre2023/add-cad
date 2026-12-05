@@ -104,9 +104,12 @@ fn installation_boundary(platform: Platform, exe: &Path) -> Result<PathBuf, Stri
 fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>, exe: &Path) -> Result<Vec<PathBuf>, String> {
     let mut roots = match platform {
         Platform::Windows => {
+            // Both spellings: the display name "ADD CAD" and the binary name "add-cad" no longer
+            // fold to the same folder name (upstream's CADCraft/cadcraft did).
             let mut roots = ["APPDATA", "LOCALAPPDATA"]
                 .into_iter()
-                .map(|key| required_base(env, key).map(|p| p.join("ADD CAD")))
+                .flat_map(|key| ["ADD CAD", "add-cad"].map(|name| (key, name)))
+                .map(|(key, name)| required_base(env, key).map(|p| p.join(name)))
                 .collect::<Result<Vec<_>, _>>()?;
             // Stable's eframe storage folder (`eframe::storage_dir`: `app.ron` under
             // `%APPDATA%\com.addindividualsolutions.add-cad\data`), outside the roaming `ADD CAD` folder.
@@ -115,7 +118,9 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>, 
             // here; the executable's own folder is fenced below.
             for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
                 if let Some(base) = env(key).filter(|v| !v.is_empty()) {
-                    roots.push(absolute(PathBuf::from(base), key)?.join("ArtCraft").join("ADD CAD"));
+                    let artcraft = absolute(PathBuf::from(base), key)?.join("ArtCraft");
+                    roots.push(artcraft.join("ADD CAD"));
+                    roots.push(artcraft.join("add-cad"));
                 }
             }
             roots
@@ -137,14 +142,19 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>, 
         Platform::Mac => {
             let home = required_base(env, "HOME")?;
             let library = home.join("Library");
+            // Both spellings of the Library folders: "ADD CAD" and "add-cad" no longer fold to
+            // one name (upstream's CADCraft/cadcraft did).
             vec![
                 library.join("Application Support/ADD CAD"),
+                library.join("Application Support/add-cad"),
                 library.join("Caches/ADD CAD"),
+                library.join("Caches/add-cad"),
                 library.join("Caches/com.addindividualsolutions.add-cad"),
                 // Stable's eframe storage folder (`eframe::storage_dir`: `app.ron` in Application
                 // Support), beside the settings folder env.rs uses.
                 library.join("Application Support").join(EFRAME_APP_ID),
                 library.join("Preferences/ADD CAD"),
+                library.join("Preferences/add-cad"),
                 library.join("Preferences/com.addindividualsolutions.add-cad.plist"),
                 library.join("Saved Application State/com.addindividualsolutions.add-cad.savedState"),
                 home.join("Applications/ADD CAD.app"),
