@@ -475,8 +475,6 @@
 	Jogged	Frântă
 	Jogged Linear	Liniară frântă
 	Join	Unire
-	Join the ArtCraft Discord…	Alăturați-vă serverului Discord ArtCraft…
-	Join us on Discord	Alăturați-vă nouă pe Discord
 	Keep an editable copy of this table in the drawing	Păstrați o copie editabilă a acestui tabel în desen
 	Keep the system cursor visible over the drawing area	Păstrați cursorul sistemului vizibil deasupra zonei de desen
 	Language	Limbă
@@ -639,7 +637,6 @@
 	Offset	Decalare
 	On	Activat
 	On/Off	Activat/Dezactivat
-	One of the Crafting Apps by the ArtCraft team and community.	Una dintre aplicațiile Crafting Apps, create de echipa și comunitatea ArtCraft.
 	Only in this drawing: {n}	Doar în acest desen: {n}
 	Only in {name}: {n}	Doar în {name}: {n}
 	Oops	Ups
@@ -2284,5 +2281,7 @@ menu	Draw	Desenare
 menu	Modify	Modificare
 menu	View	Vizualizare
 menu	Dimension	Cotare
+	ADD Individual Solutions Ltd's version of CADCraft by the ArtCraft team.	Versiunea ADD Individual Solutions Ltd a aplicației CADCraft, creată de echipa ArtCraft.
+	Report a problem	Raportați o problemă
 @plural	{n} commit	{n} commit|{n} commit-uri|{n} de commit-uri
 @plural	{n} contributor	{n} contribuitor|{n} contribuitori|{n} de contribuitori

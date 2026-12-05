@@ -8,7 +8,7 @@
   <name>ADD CAD</name>
   <summary>Draft, dimension and plot 2D drawings</summary>
   <developer id="ai.storyteller">
-    <name>Learning Machines LLC</name>
+    <name>ADD Individual Solutions Ltd</name>
   </developer>
   <description>
     <p>
@@ -23,7 +23,7 @@
   <url type="homepage">https://github.com/DanielPierre2023/add-cad</url>
   <url type="bugtracker">https://github.com/DanielPierre2023/add-cad/issues</url>
   <url type="help">https://github.com/DanielPierre2023/add-cad</url>
-  <url type="contact">https://discord.gg/artcraft</url>
+  <url type="contact">https://github.com/DanielPierre2023/add-cad/issues</url>
   <categories>
     <category>Graphics</category>
     <category>Engineering</category>

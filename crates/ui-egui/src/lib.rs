@@ -13,8 +13,10 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.addindividualsolutions.add-cad.png")),
-    accent: Some([0x3e, 0xa6, 0xe8]),
-    ..craft_update::suite::CADCRAFT
+    accent: Some([0x05, 0x04, 0xaa]),
+    developer: "ADD Individual Solutions Ltd",
+    bundle_id_override: Some("com.addindividualsolutions.add-cad"),
+    ..craft_update::app::App::new("add-cad", "ADD CAD", "Computer-aided design and drafting", "DanielPierre2023/add-cad")
 };
 
 pub mod aliasdlg;

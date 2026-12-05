@@ -13,7 +13,7 @@ release: 1
 section: graphics
 priority: optional
 maintainer: ${ADD_CAD_MAINTAINER}
-vendor: Learning Machines LLC
+vendor: ADD Individual Solutions Ltd
 homepage: https://github.com/DanielPierre2023/add-cad
 license: MIT OR Apache-2.0
 description: |-

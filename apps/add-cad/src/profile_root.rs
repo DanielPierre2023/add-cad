@@ -118,9 +118,9 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>, 
             // here; the executable's own folder is fenced below.
             for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
                 if let Some(base) = env(key).filter(|v| !v.is_empty()) {
-                    let artcraft = absolute(PathBuf::from(base), key)?.join("ArtCraft");
-                    roots.push(artcraft.join("ADD CAD"));
-                    roots.push(artcraft.join("add-cad"));
+                    let suite = absolute(PathBuf::from(base), key)?.join("ADD");
+                    roots.push(suite.join("ADD CAD"));
+                    roots.push(suite.join("add-cad"));
                 }
             }
             roots
@@ -593,7 +593,7 @@ mod tests {
             fixture.root.join("roaming/ADD CAD"),
             fixture.root.join("roaming/com.addindividualsolutions.add-cad"),
             fixture.root.join("local/ADD CAD"),
-            fixture.root.join("program files/ArtCraft/ADD CAD"),
+            fixture.root.join("program files/ADD/ADD CAD"),
         ] {
             std::fs::create_dir_all(&stable).unwrap();
             std::fs::write(stable.join("stable-sentinel"), b"stable bytes").unwrap();

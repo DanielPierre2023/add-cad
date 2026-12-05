@@ -51,8 +51,8 @@ fn main() {
     res.set_icon(build_channel::windows_icon_path(nightly))
         .set("ProductName", if nightly { "ADD CAD Nightly" } else { "ADD CAD" })
         .set("FileDescription", if nightly { "ADD CAD Nightly computer-aided design" } else { "ADD CAD computer-aided design" })
-        .set("CompanyName", "Learning Machines LLC")
-        .set("LegalCopyright", "Copyright (c) 2026 ArtCraft Team and the CADCraft contributors. MIT OR Apache-2.0.")
+        .set("CompanyName", "ADD Individual Solutions Ltd")
+        .set("LegalCopyright", "Copyright (c) 2026 ADD Individual Solutions Ltd and the CADCraft contributors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "add-cad.exe")
         .set("InternalName", "add-cad");
     if nightly {
