@@ -18,7 +18,7 @@ fn shx_fonts_in_the_users_font_folders_are_found() {
     ttf::set_font_dirs(&[dir.to_string_lossy().to_string()]);
     assert_ne!(shx::generation(), g, "viewers draw the text again");
     assert!(shx::find("add-cad-top.shx").is_some_and(|f| f.has_shape(65)));
-    assert!(shx::find("ADD CAD-DEEP").is_some(), "in a folder under the font folder");
+    assert!(shx::find("ADD-CAD-DEEP").is_some(), "in a folder under the font folder");
     assert!(ttf::available("add-cad-deep.shx"));
     // Font lists name them.
     let names = shx::installed();

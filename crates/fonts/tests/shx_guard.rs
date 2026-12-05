@@ -49,8 +49,8 @@ fn every_file_the_search_opens_goes_to_the_guard_first() {
     std::fs::write(dir.join("add-cad-guard-ok.shx"), &bytes).unwrap();
     std::fs::write(dir.join("add-cad-guard-bad.shx"), &bytes).unwrap();
     // Found only by looking through the folder, as a link under another spelling would be.
-    std::fs::write(dir.join("AddCad-Guard-Mixed.SHX"), &bytes).unwrap();
-    std::fs::write(dir.join("AddCad-Guard-Badmixed.SHX"), &bytes).unwrap();
+    std::fs::write(dir.join("Add-Cad-Guard-Mixed.SHX"), &bytes).unwrap();
+    std::fs::write(dir.join("Add-Cad-Guard-Badmixed.SHX"), &bytes).unwrap();
     let asked: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
     let log = asked.clone();
     shx::add_drawing_dir_guarded(

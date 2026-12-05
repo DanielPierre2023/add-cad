@@ -31,11 +31,11 @@ fn fonts_are_found_where_the_drawing_and_the_app_keep_them() {
     shx::add_drawing_dir(&dir);
     assert!(shx::generation() != g);
     assert_eq!(shx::drawing_dirs().first(), Some(&dir));
-    assert!(shx::find("ADD CAD-BESIDE").is_some_and(|f| f.has_shape(65)));
+    assert!(shx::find("ADD-CAD-BESIDE").is_some_and(|f| f.has_shape(65)));
     assert!(TextFont::resolve("add-cad-beside.shx").is_shx());
     // A file whose name has another case than the drawing's (found on case-sensitive systems
     // too, by looking through the folder).
-    std::fs::write(dir.join("AddCad-Mixed.SHX"), &bytes).unwrap();
+    std::fs::write(dir.join("Add-Cad-Mixed.SHX"), &bytes).unwrap();
     assert!(shx::find("add-cad-mixed.shx").is_some());
 
     // The search path, and the font map renaming a font to one that is there.

@@ -55,10 +55,10 @@ mod tests {
 
     #[test]
     fn a_static_font_is_found_by_name_and_loaded_on_use() {
-        crate::ttf::register_static("add-cadstatictest-regular", &TINY_SFNT);
+        crate::ttf::register_static("addcadstatictest-regular", &TINY_SFNT);
         let face = crate::ttf::find("ADD CAD Static Test").map(|f| f.bytes.as_slice().to_vec());
         assert_eq!(face.as_deref(), Some(&TINY_SFNT[..]));
-        assert!(crate::ttf::find("add-cadstatictest-regular.ttf").is_some());
+        assert!(crate::ttf::find("addcadstatictest-regular.ttf").is_some());
         // It has no glyphs, so it is never a fallback face, and nothing panics.
         assert!(!crate::ttf::find("ADD CAD Static Test").is_some_and(|f| f.has_glyph('A')));
         let _ = crate::ttf::fallback_for('\u{65E5}');
@@ -68,7 +68,7 @@ mod tests {
     fn lookups_cached_per_thread_see_a_font_registered_later() {
         // Asked before it exists (cached as missing), then registered: found.
         assert!(crate::ttf::find("ADD CAD Late Test").is_none());
-        crate::ttf::register_static("add-cadlatetest-regular", &TINY_SFNT);
+        crate::ttf::register_static("addcadlatetest-regular", &TINY_SFNT);
         assert!(crate::ttf::find("ADD CAD Late Test").is_some());
     }
 

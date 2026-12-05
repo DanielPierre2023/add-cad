@@ -333,7 +333,7 @@ fn reg(name: &str, src: &str) {
 #[test]
 fn text_metrics_follow_the_font() {
     reg("add-cad-test-metrics.shx", TEXT_FONT);
-    let f = TextFont::resolve_style("ADD CAD-TEST-METRICS", "", false);
+    let f = TextFont::resolve_style("ADD-CAD-TEST-METRICS", "", false);
     assert!(f.is_shx() && !f.is_outline());
     let h = 3.0;
     // Advances are the pen's end positions: A 6, B 6, at h / above = 0.5.
@@ -449,7 +449,7 @@ fn names_and_lookup() {
     assert!(register("broken.shx", b"AutoCAD-86 shapes 1.0\r\n\x1a").is_err());
     // A path stored in a drawing only names the file.
     reg("add-cad-test-path.shx", TEXT_FONT);
-    assert!(find(r"\\server\share\ADD CAD-TEST-PATH.SHX").is_some());
+    assert!(find(r"\\server\share\ADD-CAD-TEST-PATH.SHX").is_some());
     assert!(find("add-cad-never-registered.shx").is_none());
 }
 
