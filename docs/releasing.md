@@ -1,6 +1,45 @@
 # Releasing ADD CAD
 
-This file describes how ADD CAD is released.
+ADD CAD has one workflow, `.github/workflows/build.yml`. On every push and pull request it runs
+upstream's quality gate on Linux (`cargo xtask ci`) and builds the Windows x64 installer and
+portable zip. On `main`, once both jobs pass, it publishes a GitHub Release tagged
+`v<[workspace.package] version>` with the `.msi`, the portable `.zip` and `SHA256SUMS.txt` — if
+that tag does not exist yet.
+
+To ship a release: on a branch, bump the version with `cargo xtask version set <version>`, open a
+pull request and merge it. The next run on `main` publishes the release. The files are not
+code-signed, so Windows SmartScreen warns on first launch (**More info** → **Run anyway**); ADD
+Launcher and the in-app updater verify every download against `SHA256SUMS.txt`.
+
+User-facing names say **ADD CAD**. Files, binaries and ids stay lowercase
+(`add-cad-<version>-<platform>-<arch>.<ext>`, `com.addindividualsolutions.add-cad`). The fork's
+MSI is the same dual-scope package as upstream's, under the `ADD` suite folder (per-user by
+default into `%LOCALAPPDATA%\Programs\ADD\ADD CAD`, per-machine into
+`Program Files\ADD\ADD CAD`; see `packaging/windows/INSTALLATION.md`) with its own fixed upgrade
+code, so it never upgrades or is upgraded by upstream's CADCraft package.
+
+## Local packaging
+
+The packaging scripts for the other platforms stay in the repository and work locally, unsigned:
+`packaging/macos/package.sh` (ad-hoc signed DMG whose Finder window comes from
+`packaging/macos/dmg/`), `packaging/linux/package.sh`, `packaging/freebsd/package.sh` and
+`packaging/web/package.sh`. On Windows: `dotnet tool install -g wix --version 5.0.2`,
+`wix extension add -g WixToolset.UI.wixext/5.0.2`, then
+`pwsh packaging/windows/package.ps1 -Arch x64`.
+
+## Icons
+
+`assets/app-icon/add-cad.svg` is the canonical icon: the ADD brand mark with the app's label
+(see [`assets/app-icon/README.md`](../assets/app-icon/README.md)). `packaging/icons.sh`
+regenerates every PNG, the `.icns` and the `.ico` (packed by `cargo xtask ico`) from it, for the
+release and nightly identities. It needs `resvg`, plus `iconutil` on macOS (elsewhere a Python
+fallback writes the `.icns`). The outputs are committed, so packaging never needs those tools.
+
+## Upstream: releasing CADCraft
+
+The rest of this page is upstream's summary of CADCraft's release process, whose workflows,
+signing secrets and Nightly channel are not part of this fork (see `tools/add-sync/README.md`).
+It is kept for a later sync; the workflow files it names do not exist here.
 
 - **Version:** `[workspace.package] version` in the root `Cargo.toml` is the single source. `cargo xtask version` prints it; `cargo xtask version set X.Y.Z[-pre]` changes it. The app shows it in About, `add-cad --version` and `add-cad-cli --version`; release builds also embed the commit (`ADD_CAD_BUILD_SHA`).
 - **Cut a release:** bump the version on `main`, then push `main` to `release` (`git push origin main:release`). Every push to `release` runs `.github/workflows/release.yml` and creates or updates the draft GitHub Release `ADD CAD v<version>`. A `workflow_dispatch` run with `version: X.Y.Z-rc.N` makes a test build. A dispatch on any other branch is a dry run: the unsigned jobs (version, Linux, Linux riscv64, Flatpak, FreeBSD, web) build, the `release` environment refuses the signing jobs (macOS, Windows), and no release is drafted.
@@ -10,27 +49,8 @@ This file describes how ADD CAD is released.
 - **File types:** `.dxf` and `.dwg` (macOS document types, Windows "Open with", Linux MIME types).
 - **Local packaging test:** `packaging/macos/package.sh` (ad-hoc signed DMG), `packaging/linux/package.sh`, `packaging/web/package.sh`.
 
-## Release-ref nightly
-
-ADD CAD's Windows, Linux and macOS nightly is documented in
-[`nightly-release-preparation.md`](nightly-release-preparation.md). `.github/workflows/nightly.yml`
-and `nightly-sign.yml` are enabled for **supervised manual runs only** by the reviewed release
-managers: there is no schedule, and there is no automatic transport yet — a run is dispatched by
-hand, and the completion step is manual too. No platform secret is granted to the producer. Stable `release.yml`, its triggers, environment and secrets are unchanged.
-
-The signer-owned files (`.github/workflows/nightly-sign.yml`,
-`.github/nightly-signing-policy.json`, `packaging/windows/sign.ps1`, the macOS nightly signing
-scripts `nightly-sign.sh`/`nightly-verify.sh`/`nightly-lib.sh`/`import-cert.sh` and their
-entitlements, `.github/nightly-linux-signing-key.asc`, and every transitive reusable pin) travel
-on the dedicated `nightly-signer` branch, which only fast-forwards to reviewed `main` commits, and
-are compared against the previous trusted release, not a manifest from `main`. Its trust closure is
-all of `.github/` and `packaging/`, including `packaging/env.sh`, which `import-cert.sh` sources with
-the Apple keys. Nightlies share the existing Windows signing identity with stable, so a
-suspected key compromise affects both channels: stop nightlies too, and have the identity's owner
-revoke/rotate it.
-
-The shared `craft-common-actions` signer admits ADD CAD through its reviewed `nightly-apps.json`
-row at the pinned commit, and the app-side flavor must be in the built channel: a nightly binary
-is refused without `--launch-profile nightly-v1 --profile-root <dir>`, so every Launcher wrapper
-must pass them (see the preparation doc).
-
+Upstream also has a **Nightly** channel: a build channel with its own version line, identity,
+icon and data profile, packaged by the `nightly*` scripts under `packaging/` and qualified by the
+synthetic suite `packaging/nightly-tests.py` (which runs without an app build and is kept green
+in this fork). Its producer and signer workflows, signing policy, release-dispatch contract test
+and preparation doc are upstream's (storytold/cadcraft) and are not part of this fork.

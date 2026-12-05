@@ -1,11 +1,26 @@
-CADCraft
-Copyright (c) 2026 ArtCraft Team and the CADCraft contributors.
+ADD CAD
+Copyright (c) 2026 ADD Individual Solutions Ltd (modifications).
+
+ADD CAD is a modified version of CADCraft (https://github.com/storytold/cadcraft).
+CADCraft: Copyright (c) 2026 ArtCraft Team and the CADCraft contributors.
+Changes by ADD Individual Solutions Ltd: renamed the product and its programs, folders and
+identifiers to ADD CAD (DXF and DWG drawings, the plotter and plot-style file markers and the web
+page API are unchanged, so drawings and plot settings move between both apps); replaced the app
+icon with the ADD brand mark; removed the ArtCraft brand assets and community links; added a
+Romanian interface; pointed the self-update at ADD's repository; replaced the build workflows.
+ADD CAD is not made or endorsed by the ArtCraft Team.
+
 Licensed under the MIT License or the Apache License, Version 2.0, at your option
 (LICENSE-MIT, LICENSE-APACHE).
 
-The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
-not open source and are not covered by the license above; their terms are in
-docs/brand/LICENSE-brand.txt.
+The ADD app icon (assets/app-icon/add-cad.svg and its renders) draws its letters from Fraunces
+ExtraBold, Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces),
+SIL Open Font License 1.1, as outlines; no font file is bundled.
+
+Trademarks
+
+The ADD name and mark are ADD Individual Solutions Ltd's. The ArtCraft name, wordmark and logos
+are trademarks of the ArtCraft Team; ADD CAD does not use them.
 
 Third-party material
 
@@ -15,12 +30,12 @@ Mozilla Public License 2.0 and is used unmodified as a separate library via craf
 is available from crates.io and the repository above.
 
 
-CADCraft's icons, drafting font, hatch patterns and linetypes are drawn or defined in code.
+ADD CAD's icons, drafting font, hatch patterns and linetypes are drawn or defined in code.
 The UI also bundles the egui font inputs described below. The per-file list is in ATTRIBUTION.md.
 Builds made with the optional craft-fonts input (CRAFT_FONTS_DIR) embed the fonts listed in its
 ATTRIBUTION.md, each under the SIL Open Font License 1.1.
 
-CADCraft is an independent project and is not affiliated with, sponsored by or endorsed by
+ADD CAD is an independent project and is not affiliated with, sponsored by or endorsed by
 Autodesk, Inc. AutoCAD and DWG are trademarks of Autodesk, Inc.
 
 

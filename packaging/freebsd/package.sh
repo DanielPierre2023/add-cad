@@ -12,7 +12,7 @@
 # Usage: packaging/freebsd/package.sh [--skip-build] [--dry-run]
 #   --dry-run  print the resolved target, archive and cargo commands, then exit without building
 #
-# Needs: bash, cargo and the build dependencies listed in .github/workflows/freebsd.yml. FreeBSD's
+# Needs: bash, cargo and the build dependencies upstream's FreeBSD workflow installs. FreeBSD's
 # install(1) has no -D, so directories are created first.
 set -euo pipefail
 # shellcheck source=../env.sh

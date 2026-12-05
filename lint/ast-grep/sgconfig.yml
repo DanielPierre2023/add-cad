@@ -1,4 +1,4 @@
-# Structural rules for the command-line code (RFC-0012), run by .github/workflows/ast-grep.yml.
+# Structural rules for the command-line code (RFC-0012), run by upstream's ast-grep workflow (this fork's CI does not run them).
 # Each rule in rules/ has its cases in rule-tests/, which CI checks before the scan.
 ruleDirs:
   - rules

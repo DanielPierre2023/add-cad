@@ -2,7 +2,7 @@
 
 **Stage: pre-alpha** · next: alpha, when the six rows of the [alpha gate](docs/roadmap.md#alpha-gate) pass (five fail today; the gate was revised on 2026-11-19 and its hours are not re-estimated yet)
 
-> **Last reviewed:** 2026-11-19 · **Last updated:** 2026-11-25 · **Change:** minor (Upcoming updated for what merged from 2026-11-21 to 2026-11-25; previously minor: Upcoming updated for what merged on 2026-11-19 and 2026-11-20; previously major: alpha gate revised from user reports: six rows, Windows first; Upcoming re-ranked into three priority tiers; previously minor: re-audit against main 41d9b5e95) · **Target:** Autodesk AutoCAD 2027
+> **Last reviewed:** 2026-11-19 · **Last updated:** 2026-12-05 · **Change:** minor (ADD CAD rebrand: the repository became ADD Individual Solutions Ltd's modified version of storytold/cadcraft — identity, ADD icon, Romanian interface, fork CI and Windows releases, legal texts, sync marker; drawings, the plot-file markers and the engine command set are unchanged; parity scores unchanged; previously minor: Upcoming updated for what merged from 2026-11-21 to 2026-11-25; previously minor: Upcoming updated for what merged on 2026-11-19 and 2026-11-20; previously major: alpha gate revised from user reports: six rows, Windows first; Upcoming re-ranked into three priority tiers; previously minor: re-audit against main 41d9b5e95) · **Target:** Autodesk AutoCAD 2027
 
 ADD CAD targets full parity with AutoCAD (2D drafting first, then annotation, layouts and
 plotting, DWG, parametrics and 3D), plus what AutoCAD doesn't have: agent control over MCP, a
@@ -85,7 +85,7 @@ Hours are Opus 5.5 agent wall-clock hours, calibrated on this repo's own build: 
 ## Languages
 
 AutoCAD 2027 for Mac ships 8 interface languages; ADD CAD ships English plus eighteen catalogs
-(Ukrainian, Brazilian Portuguese, German, Spanish, Czech, Russian, French, Simplified Chinese, Italian, Korean, Swedish, Arabic, Greek, Hungarian, Turkish, Bosnian, Georgian and Vietnamese). Detail: [localization-parity.md](docs/localization-parity.md).
+(Ukrainian, Brazilian Portuguese, German, Spanish, Czech, Russian, French, Simplified Chinese, Italian, Korean, Swedish, Arabic, Greek, Hungarian, Turkish, Bosnian, Georgian and Vietnamese). Detail: [localization-parity.md](docs/localization-parity.md). ADD CAD adds Romanian (2,282 rows; AI-assisted, native review pending).
 
 | Language | Status | UI translated |
 |---|---|---:|
@@ -155,6 +155,7 @@ REFEDIT (#818), XCLIP (#2354), dynamic block references (#838–#883), and the D
 
 | Date | Entry |
 |---|---|
+| 2026-12-05 | ADD CAD rebrand: the repository became ADD Individual Solutions Ltd's modified version of storytold/cadcraft (`tools/add-sync/README.md` holds the name mapping and what stays as upstream wrote it). Product identity: binaries `add-cad`/`add-cad-cli`/`add-cad-web`, crates `add-cad-*`, env `ADD_CAD_*`, bundle id `com.addindividualsolutions.add-cad`, registry class `AddCad.Drawing`, the ADD brand mark as the app icon (`assets/app-icon/`, `packaging/icons.sh`), self-update against this repository's releases, and the Windows MSI under the `ADD` suite folder with its own upgrade code. Romanian (Română) is a new interface language (2,282 rows, AI-assisted, not yet native-reviewed). The built-in plot devices are "ADD CAD PDF/PNG/SVG" and still resolve by their CADCraft names. CI is `.github/workflows/build.yml` (the upstream gate on Linux, the Windows x64 installer and portable zip, a GitHub Release per new version). DXF/DWG, the plotter and plot-style file markers and `window.cadcraft` are unchanged |
 | 2026-10-21 | DXF save keeps each proxy object's and proxy entity's class: its class number (group 91) is renumbered to the rewritten CLASSES instead of naming another class, so AutoCAD's visual styles in an R14 file no longer come back as SCALE or MLEADERSTYLE (#1812) |
 | 2026-10-14 | HATCHEDIT adds boundaries from internal points or closed objects and removes selected loops in the dialog, command line and JSON command; associative links and undo are covered by tests. |
 | 2026-10-12 | TRIM: a pick after a closed polyline's last cut keeps only the complementary run instead of an extra circuit of the outline (#726) |
